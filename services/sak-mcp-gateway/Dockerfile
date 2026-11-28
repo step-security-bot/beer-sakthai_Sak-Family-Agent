@@ -2,7 +2,7 @@
 # kept alongside the digest so Dependabot's docker ecosystem can bump both
 # together. Dependabot reads FROM lines only, so uv is declared as a stage here
 # and copied from that stage below rather than with COPY --from=<image>.
-FROM ghcr.io/astral-sh/uv:0.8.17@sha256:e4644cb5bd56fdc2c5ea3ee0525d9d21eed1603bccd6a21f887a938be7e85be1 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f AS uv
 
 FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
