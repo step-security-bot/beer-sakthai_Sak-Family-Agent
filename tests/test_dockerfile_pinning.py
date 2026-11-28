@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 GATEWAY_DOCKERFILE = REPO_ROOT / "services" / "sak-mcp-gateway" / "Dockerfile"
@@ -79,8 +80,12 @@ def test_base_images_are_pinned_by_digest(dockerfile: Path) -> None:
         assert _DIGEST.search(image), f"{dockerfile}: base image {image!r} is not pinned by digest"
 
 
-def test_gateway_external_images_are_pinned_by_digest() -> None:
-    """An image copied in with ``COPY --from=<image>`` is a dependency too."""
+def test_gateway_copies_only_from_named_stages() -> None:
+    """Dependabot reads ``FROM`` lines, not ``COPY --from=<image>``.
+
+    Declaring the uv image as a named ``FROM`` stage lets Dependabot track its
+    digest; the base-image test above then checks that it is pinned.
+    """
     stage_names = {
         line.split()[-1]
         for line in _logical_lines(GATEWAY_DOCKERFILE)
@@ -88,8 +93,22 @@ def test_gateway_external_images_are_pinned_by_digest() -> None:
     }
     for line in _logical_lines(GATEWAY_DOCKERFILE):
         match = re.match(r"COPY\s+.*--from=(\S+)", line, re.IGNORECASE)
-        if match and match.group(1) not in stage_names and not match.group(1).isdigit():
-            assert _DIGEST.search(match.group(1)), f"unpinned COPY --from image: {line}"
+        if match:
+            assert match.group(1) in stage_names, f"COPY --from names an image, not a stage: {line}"
+
+
+@pytest.mark.parametrize("dockerfile", _dockerfiles(), ids=lambda p: str(p.relative_to(REPO_ROOT)))
+def test_dockerfile_directories_are_tracked_by_dependabot(dockerfile: Path) -> None:
+    """A digest pin only stays current if Dependabot's docker ecosystem covers its directory."""
+    config = yaml.safe_load((REPO_ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
+    tracked = {
+        entry["directory"]
+        for entry in config["updates"]
+        if entry.get("package-ecosystem") == "docker"
+    }
+    relative = dockerfile.parent.relative_to(REPO_ROOT).as_posix()
+    directory = "/" if relative == "." else f"/{relative}"
+    assert directory in tracked, f"{directory} has a Dockerfile but no dependabot docker entry"
 
 
 def test_gateway_pip_installs_are_hash_locked() -> None:
