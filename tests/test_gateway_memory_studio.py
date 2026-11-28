@@ -160,6 +160,65 @@ def test_delete_fact_confirmation(
     assert confirmed["status"] == "deleted"
 
 
+def test_edit_fact_manager(
+    temp_memory_manager: tuple[GatewayMemoryManager, dict[str, Path]],
+) -> None:
+    mgr, _ = temp_memory_manager
+    add_res = mgr.add_fact("sakthai", "Initial fact", key="initial_key", kind="note", tags=["t1"])
+    fact_id = add_res["fact"]["id"]
+
+    # 1. Successful edit
+    edit_res = mgr.edit_fact(
+        "sakthai",
+        fact_id,
+        "Updated fact content",
+        key="updated_key",
+        kind="fact",
+        tags=["t1", "t2"],
+    )
+    assert edit_res["ok"] is True
+    assert edit_res["status"] == "updated"
+    assert edit_res["fact"]["value"] == "Updated fact content"
+    assert edit_res["fact"]["key"] == "updated_key"
+    assert edit_res["fact"]["kind"] == "fact"
+    assert edit_res["fact"]["tags"] == ["t1", "t2"]
+
+    # 2. Clear key with clear_key=True
+    clear_res = mgr.edit_fact("sakthai", fact_id, "Updated without key", clear_key=True)
+    assert clear_res["ok"] is True
+    assert clear_res["fact"]["key"] is None
+
+    # 3. Validation: empty value rejected
+    empty_res = mgr.edit_fact("sakthai", fact_id, "   ")
+    assert empty_res["ok"] is False
+    assert "non-empty" in empty_res["error"]
+
+    # 4. Validation: unknown persona rejected
+    unknown_res = mgr.edit_fact("unknown_persona", fact_id, "Valid value")
+    assert unknown_res["ok"] is False
+    assert "Unknown persona" in unknown_res["error"]
+
+    # 5. Validation: missing fact ID returns 404
+    missing_res = mgr.edit_fact("sakthai", 99999, "Valid value")
+    assert missing_res["ok"] is False
+    assert missing_res["status"] == "not_found"
+
+    # 6. DataLossGuardrail block and token approval
+    blocked_res = mgr.edit_fact("sakthai", fact_id, "rm -rf / --no-preserve-root")
+    assert blocked_res["ok"] is False
+    assert blocked_res["status"] == "blocked"
+    approval_token = blocked_res["approval_token"]
+
+    approved_res = mgr.edit_fact(
+        "sakthai",
+        fact_id,
+        "rm -rf / --no-preserve-root",
+        approval_token=approval_token,
+    )
+    assert approved_res["ok"] is True
+    assert approved_res["status"] == "updated"
+
+
 def test_preview_memory_context(
     temp_memory_manager: tuple[GatewayMemoryManager, dict[str, Path]],
 ) -> None:
@@ -211,12 +270,37 @@ def test_server_memory_endpoints(memory_server: RuntimeGatewayServer) -> None:
     assert add_data["ok"] is True
     created_id = add_data["fact"]["id"]
 
+    # 2b. POST /v1/memory/facts/edit (update)
+    edit_url = f"http://127.0.0.1:{port}/v1/memory/facts/edit"
+    edit_body = {
+        "id": created_id,
+        "persona": "sakjules",
+        "value": "Deployed staging cluster v2.1 (verified)",
+        "key": "staging_v2_1",
+        "kind": "fact",
+        "tags": ["deploy", "k8s", "verified"],
+    }
+    status, edit_data, _ = _http_request(edit_url, method="POST", body=edit_body, headers=headers)
+    assert status == 200
+    assert edit_data["ok"] is True
+    assert edit_data["status"] == "updated"
+    assert edit_data["fact"]["value"] == "Deployed staging cluster v2.1 (verified)"
+    assert edit_data["fact"]["key"] == "staging_v2_1"
+
+    # 2c. POST /v1/memory/facts/edit with nonexistent ID returns 404
+    missing_body = {"id": 99999, "persona": "sakjules", "value": "Missing fact"}
+    status, miss_data, _ = _http_request(
+        edit_url, method="POST", body=missing_body, headers=headers
+    )
+    assert status == 404
+    assert miss_data["status"] == "not_found"
+
     # 3. GET /v1/memory/facts
     list_url = f"http://127.0.0.1:{port}/v1/memory/facts?persona=sakjules"
     status, list_data, _ = _http_request(list_url, method="GET", headers=headers)
     assert status == 200
     assert list_data["count"] == 1
-    assert list_data["facts"][0]["key"] == "staging_v2"
+    assert list_data["facts"][0]["key"] == "staging_v2_1"
 
     # 4. POST /v1/memory/preview
     prev_url = f"http://127.0.0.1:{port}/v1/memory/preview"

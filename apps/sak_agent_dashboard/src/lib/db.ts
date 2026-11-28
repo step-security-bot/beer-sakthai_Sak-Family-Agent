@@ -18,6 +18,7 @@
  */
 
 import fs from "fs";
+import path from "path";
 
 import Database from "better-sqlite3";
 
@@ -26,6 +27,16 @@ export interface ReadonlyDatabase {
   prepare(sql: string): {
     get(...params: unknown[]): Record<string, unknown> | undefined;
     all(...params: unknown[]): Record<string, unknown>[];
+  };
+  close(): void;
+}
+
+/** The subset of better-sqlite3 for read/write operations. */
+export interface WritableDatabase {
+  prepare(sql: string): {
+    get(...params: unknown[]): Record<string, unknown> | undefined;
+    all(...params: unknown[]): Record<string, unknown>[];
+    run(...params: unknown[]): { changes: number; lastInsertRowid: number | bigint };
   };
   close(): void;
 }
@@ -42,13 +53,31 @@ export interface ReadonlyDatabase {
  * ever reached from a route handler declaring `runtime = "nodejs"`.
  */
 export function openDb<T>(file: string, read: (db: ReadonlyDatabase) => T): T | null {
-  if (!fs.existsSync(file)) return null;
+  const resolved = path.resolve(file);
+  if (!fs.existsSync(resolved)) return null;
 
-  const db = new Database(file, { readonly: true, fileMustExist: true }) as ReadonlyDatabase;
+  const db = new Database(resolved, { readonly: true, fileMustExist: true }) as ReadonlyDatabase;
   try {
     return read(db);
   } finally {
     // finally, not the happy path only — the old code leaked on the error path.
+    db.close();
+  }
+}
+
+/**
+ * Open `file` read-write, run `mutate`, and always close the handle.
+ *
+ * Returns null when the shard does not exist.
+ */
+export function openWritableDb<T>(file: string, mutate: (db: WritableDatabase) => T): T | null {
+  const resolved = path.resolve(file);
+  if (!fs.existsSync(resolved)) return null;
+
+  const db = new Database(resolved, { readonly: false, fileMustExist: true }) as WritableDatabase;
+  try {
+    return mutate(db);
+  } finally {
     db.close();
   }
 }

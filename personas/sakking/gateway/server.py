@@ -370,6 +370,13 @@ class GatewayRequestHandler(BaseHTTPRequestHandler):
             )
             self._send_json(status_code, res)
 
+        elif path in ("/v1/memory/facts/edit", "/memory/facts/edit"):
+            res = self.gateway_router.handle_memory_edit_fact(body)
+            status_code = (
+                200 if res.get("ok") else (404 if res.get("status") == "not_found" else 400)
+            )
+            self._send_json(status_code, res)
+
         elif path in ("/v1/memory/preview", "/memory/preview"):
             res = self.gateway_router.handle_memory_preview(body)
             self._send_json(200, res)
