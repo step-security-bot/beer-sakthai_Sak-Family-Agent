@@ -1,4 +1,13 @@
-FROM python:3.12-slim
+# Every image is pinned by digest (Scorecard Pinned-Dependencies). The tag is
+# kept alongside the digest so Dependabot's docker ecosystem can bump both
+# together. Dependabot reads FROM lines only, so uv is declared as a stage here
+# and copied from that stage below rather than with COPY --from=<image>.
+FROM ghcr.io/astral-sh/uv:0.8.17@sha256:e4644cb5bd56fdc2c5ea3ee0525d9d21eed1603bccd6a21f887a938be7e85be1 AS uv
+
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+
+# The application is imported from source rather than pip-installed.
+ENV PYTHONPATH=/app/src
 
 # Create unprivileged system user
 RUN groupadd -g 10001 appuser && \
@@ -6,9 +15,14 @@ RUN groupadd -g 10001 appuser && \
 
 WORKDIR /app
 
-# Install dependencies
-COPY pyproject.toml /app/
-RUN pip install --no-cache-dir .
+# Install dependencies. They come from uv.lock with their hashes, so the build
+# installs exactly what CI tested and pip refuses anything else. uv is only
+# needed for the export and is deleted afterwards.
+COPY --from=uv /uv /tmp/uv
+COPY pyproject.toml uv.lock /app/
+RUN /tmp/uv export --frozen --no-emit-project --no-default-groups -o /tmp/requirements.txt && \
+    pip install --no-cache-dir --require-hashes -r /tmp/requirements.txt && \
+    rm /tmp/uv /tmp/requirements.txt
 
 # Copy application source
 COPY src/ /app/src/

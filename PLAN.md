@@ -387,6 +387,10 @@ All completed historical tasks (`✅ Done` / `[x]`) have been removed from the a
 - [x] 2026-11-28 **Phase 4: Comprehensive Unit Testing (`tests/`)** `[SakThai, SakJules]` — Author test suites covering all presets, edge cases, and warnings in `tests/test_hf_and_governance_tools.py` and `tests/test_cli_hf.py` maintaining $\ge 96.0\%$ coverage floor.
 - [x] 2026-11-28 **Phase 5: Full-Fleet Sync, Quality Gates & Direct Push to Main** `[SakThai, SakJules]` — Run `scripts/sync_personas.py` for 100% package parity, run `make lint`, strict `mypy`, `bandit`, and full pytest suite, verify `sakthai eval personas` (100% READY), and commit/push directly to `origin main`.
 
+### 29. Scorecard Pinned-Dependencies Alerts #21882 / #21883 in `services/sak-mcp-gateway/Dockerfile` (2026-11-28)
+- [x] 2026-11-28 **Phase 1: Pin and Make the Image Buildable** — Pin the base image by digest (alert #21882, line 1) and replace the unpinned `pip install .` (alert #21883, line 11) with the hash-locked pattern from `infra/servicequotebot/docker/Dockerfile`: uv pinned by digest exports `uv.lock`, then `pip install --require-hashes`. The old line also failed to build (no `README.md` or `src/` yet at that step), so the image now runs from `PYTHONPATH=/app/src`.
+- [/] **Phase 2: Regression Test & Delivery** — Add a test that pins the Dockerfile's base image and installs, run the quality gates, and merge on green CI.
+
 ## 📋 Sub-Plans
 
 | Plan | Location | Status |
