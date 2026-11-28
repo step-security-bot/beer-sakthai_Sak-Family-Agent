@@ -105,4 +105,33 @@ describe("POST /api/gateway/runner", () => {
     expect(streamOutput).toContain('"type":"exit"');
     expect(streamOutput).toContain('"code":0');
   });
+
+  it("enforces runner auth token when configured in environment", async () => {
+    const prevSecret = process.env.SAKTHAI_RUNNER_SECRET;
+    process.env.SAKTHAI_RUNNER_SECRET = "secret-runner-pass-99";
+    try {
+      // 1. Missing or invalid token -> 401
+      const unauthReq = new Request("http://localhost/api/gateway/runner", {
+        method: "POST",
+        body: JSON.stringify({ persona: "sakthai", task: "Say hi" }),
+        headers: { "Content-Type": "application/json" },
+      });
+      const unauthRes = await runnerPOST(unauthReq);
+      expect(unauthRes.status).toBe(401);
+
+      // 2. Valid Bearer token -> 200 stream
+      const authReq = new Request("http://localhost/api/gateway/runner", {
+        method: "POST",
+        body: JSON.stringify({ persona: "sakthai", task: "Say hi" }),
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer secret-runner-pass-99",
+        },
+      });
+      const authRes = await runnerPOST(authReq);
+      expect(authRes.status).toBe(200);
+    } finally {
+      process.env.SAKTHAI_RUNNER_SECRET = prevSecret;
+    }
+  });
 });

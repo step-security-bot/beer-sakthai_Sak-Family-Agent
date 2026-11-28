@@ -9,6 +9,28 @@ export const runtime = "nodejs";
 const DEFAULT_GATEWAY_URL = "http://127.0.0.1:8080";
 const MAX_MEMORY_CONTENT_CHARS = 4000;
 
+const ALLOWED_PERSONAS = [
+  "sakthai",
+  "sakking",
+  "saksee",
+  "sakjules",
+  "saksit",
+  "saktan",
+  "shared",
+] as const;
+
+type AllowedPersona = (typeof ALLOWED_PERSONAS)[number];
+
+const PERSONA_SHARD_REL_PATH: Record<AllowedPersona, string> = {
+  sakthai: path.join("sakthai", "memory.db"),
+  sakking: path.join("sakking", "memory.db"),
+  saksee: path.join("saksee", "memory.db"),
+  sakjules: path.join("sakjules", "memory.db"),
+  saksit: path.join("saksit", "memory.db"),
+  saktan: path.join("saktan", "memory.db"),
+  shared: "memory.db",
+};
+
 function redactSecrets(text: string): string {
   return text
     .replace(/\b(sk-[a-zA-Z0-9_-]{20,})\b/g, "[REDACTED_API_KEY]")
@@ -28,6 +50,15 @@ function getGatewayConfig() {
     process.env.SAKTHAI_GATEWAY_BEARER_TOKEN ||
     "";
   return { baseUrl, token };
+}
+
+async function fileAccessible(filePath: string): Promise<boolean> {
+  try {
+    await fs.promises.access(filePath, fs.constants.R_OK | fs.constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -57,12 +88,22 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const persona = typeof body.persona === "string" ? body.persona.trim().toLowerCase() : "sakthai";
+  const rawPersona = typeof body.persona === "string" ? body.persona.trim().toLowerCase() : "sakthai";
+  if (!ALLOWED_PERSONAS.includes(rawPersona as AllowedPersona)) {
+    return NextResponse.json(
+      { ok: false, error: `Invalid persona '${body.persona}'. Allowed: ${ALLOWED_PERSONAS.join(", ")}` },
+      { status: 400 }
+    );
+  }
+  const persona = rawPersona as AllowedPersona;
+
   const cleanValue = redactSecrets(rawValue.trim()).slice(0, MAX_MEMORY_CONTENT_CHARS);
   const cleanKey =
-    body.key !== undefined
-      ? (typeof body.key === "string" && body.key.trim() ? redactSecrets(body.key.trim()) : null)
-      : undefined;
+    body.key === null
+      ? null
+      : typeof body.key === "string"
+        ? (body.key.trim() ? redactSecrets(body.key.trim()) : null)
+        : undefined;
   const cleanKind = typeof body.kind === "string" && body.kind.trim() ? body.kind.trim().toLowerCase() : undefined;
   const cleanTags: string[] | undefined = Array.isArray(body.tags)
     ? body.tags.map((t) => redactSecrets(String(t).trim())).filter(Boolean)
@@ -101,13 +142,23 @@ export async function POST(request: NextRequest) {
 
   // 2. Direct SQLite shard mutation fallback
   try {
-    const home = process.env.SAKTHAI_HOME || path.join(os.homedir(), ".sakthai");
-    let shardFile = path.join(home, persona, "memory.db");
+    const home = process.env.SAKTHAI_HOME ? path.resolve(process.env.SAKTHAI_HOME) : path.join(os.homedir(), ".sakthai");
+    const relShard = PERSONA_SHARD_REL_PATH[persona];
+    const shardFile = path.resolve(home, relShard);
 
-    if (!fs.existsSync(shardFile)) {
-      const sharedShard = path.join(home, "memory.db");
-      if (fs.existsSync(sharedShard)) {
-        shardFile = sharedShard;
+    // Strict boundary enforcement: verify shardFile is strictly contained within home directory
+    if (!shardFile.startsWith(home + path.sep)) {
+      return NextResponse.json(
+        { ok: false, status: "error", error: "Invalid path traversal attempt" },
+        { status: 400 }
+      );
+    }
+
+    let targetShard = shardFile;
+    if (!(await fileAccessible(targetShard))) {
+      const sharedShard = path.resolve(home, "memory.db");
+      if (await fileAccessible(sharedShard)) {
+        targetShard = sharedShard;
       } else {
         return NextResponse.json(
           { ok: false, status: "not_found", error: `Memory shard not found for persona '${persona}'` },
@@ -116,7 +167,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const mutationResult = openWritableDb(shardFile, (db) => {
+    const mutationResult = openWritableDb(targetShard, (db) => {
       const existing = db.prepare("SELECT * FROM facts WHERE id = ?").get(id);
       if (!existing) {
         return { notFound: true, updatedRow: null };

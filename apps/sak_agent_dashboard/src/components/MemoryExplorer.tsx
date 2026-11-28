@@ -65,7 +65,8 @@ function isPrivateFact(f: FactItem): boolean {
   const privKeywords = ["private", "secret", "credential", "confidential", "token", "password", "auth"];
   if (f.kind === "secret" || f.kind === "credential") return true;
   if (f.tags && f.tags.some((t) => privKeywords.includes(t.toLowerCase()))) return true;
-  if (f.key && privKeywords.some((k) => f.key!.toLowerCase().includes(k))) return true;
+  const keyLower = f.key?.toLowerCase();
+  if (keyLower && privKeywords.some((k) => keyLower.includes(k))) return true;
   return false;
 }
 
@@ -78,6 +79,7 @@ export function MemoryExplorer({ memory }: MemoryExplorerProps) {
   // Live state fetched from Gateway
   const [shards, setShards] = useState<ShardMeta[]>([]);
   const [dynamicFacts, setDynamicFacts] = useState<FactItem[]>([]);
+  const [editedFacts, setEditedFacts] = useState<Record<string, FactItem>>({});
 
   // Modal states
   const [addModalOpen, setAddModalOpen] = useState<boolean>(false);
@@ -187,13 +189,20 @@ export function MemoryExplorer({ memory }: MemoryExplorerProps) {
     fetchFactsForShard(shardId);
   };
 
-  // Facts to display: either dynamic shard facts or initial merged memory facts
+  // Facts to display: either dynamic shard facts or initial merged memory facts, overlaid with local edits
   const baseFacts: FactItem[] = useMemo(() => {
+    const applyOverlay = (facts: FactItem[]): FactItem[] => {
+      return facts.map((f) => {
+        const compositeKey = `${f.persona || "sakthai"}:${f.id}`;
+        return editedFacts[compositeKey] ? { ...f, ...editedFacts[compositeKey] } : f;
+      });
+    };
+
     if (selectedShard !== "all") {
       if (dynamicFacts.length > 0) {
-        return dynamicFacts;
+        return applyOverlay(dynamicFacts);
       }
-      return memory.facts
+      const shardFacts = memory.facts
         .filter((f) => f.persona === selectedShard)
         .map((f, idx) => ({
           id: f.id ?? idx + 1,
@@ -204,8 +213,9 @@ export function MemoryExplorer({ memory }: MemoryExplorerProps) {
           tags: f.tags || [],
           updated_at: f.updated_at,
         }));
+      return applyOverlay(shardFacts);
     }
-    return memory.facts.map((f, idx) => ({
+    const allFacts = memory.facts.map((f, idx) => ({
       id: f.id ?? idx + 1,
       persona: f.persona || "sakthai",
       kind: f.kind,
@@ -214,7 +224,8 @@ export function MemoryExplorer({ memory }: MemoryExplorerProps) {
       tags: f.tags || [],
       updated_at: f.updated_at,
     }));
-  }, [selectedShard, dynamicFacts, memory.facts]);
+    return applyOverlay(allFacts);
+  }, [selectedShard, dynamicFacts, memory.facts, editedFacts]);
 
   // Filtered facts
   const filteredFacts = useMemo(() => {
@@ -352,7 +363,7 @@ export function MemoryExplorer({ memory }: MemoryExplorerProps) {
           id: factToEdit.id,
           persona: editPersona,
           kind: editKind,
-          key: editKey.trim() || undefined,
+          key: editKey.trim() ? editKey.trim() : null,
           value: editValue.trim(),
           tags: tagsArray,
         }),
@@ -363,13 +374,24 @@ export function MemoryExplorer({ memory }: MemoryExplorerProps) {
         setEditError(data.error || "Failed to update memory fact");
       } else {
         setEditSuccess(`Fact #${factToEdit.id} updated successfully in ${editPersona} shard.`);
-        if (data.fact) {
-          setDynamicFacts((prev) =>
-            prev.map((item) =>
-              item.id === factToEdit.id ? { ...item, ...data.fact } : item
-            )
-          );
-        }
+        const updatedItem: FactItem = {
+          id: factToEdit.id,
+          persona: editPersona,
+          kind: data.fact?.kind ?? editKind,
+          key: data.fact?.key ?? (editKey.trim() || undefined),
+          value: data.fact?.value ?? editValue.trim(),
+          tags: data.fact?.tags ?? tagsArray,
+          updated_at: data.fact?.updated_at ?? Math.floor(Date.now() / 1000),
+        };
+        const compositeKey = `${editPersona}:${factToEdit.id}`;
+        setEditedFacts((prev) => ({ ...prev, [compositeKey]: updatedItem }));
+        setDynamicFacts((prev) =>
+          prev.map((item) =>
+            item.id === factToEdit.id && (item.persona || editPersona) === editPersona
+              ? { ...item, ...updatedItem }
+              : item
+          )
+        );
         fetchShards();
         fetchFactsForShard(selectedShard);
         setTimeout(() => {
@@ -1168,19 +1190,11 @@ export function MemoryExplorer({ memory }: MemoryExplorerProps) {
             <form onSubmit={handleEditSubmit} className="space-y-3 font-sans">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="edit-persona-select" className="block text-[11px] text-fg-2 mb-1">Target Persona Shard:</label>
-                  <select
-                    id="edit-persona-select"
-                    value={editPersona}
-                    onChange={(e) => setEditPersona(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-canvas border border-line text-xs font-mono text-fg focus:outline-hidden"
-                  >
-                    {SHARD_TABS.filter((t) => t.id !== "all").map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.label}
-                      </option>
-                    ))}
-                  </select>
+                  <span className="block text-[11px] text-fg-2 mb-1">Origin Persona Shard:</span>
+                  <div className="w-full px-3 py-2 rounded-xl bg-canvas/60 border border-line text-xs font-mono text-fg-2 flex items-center justify-between">
+                    <span className="capitalize font-semibold text-fg">{editPersona}</span>
+                    <span className="text-[10px] text-fg-3 uppercase tracking-wider font-sans">Locked to Shard</span>
+                  </div>
                 </div>
 
                 <div>

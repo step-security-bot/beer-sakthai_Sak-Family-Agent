@@ -623,10 +623,13 @@ class MemoryStore:
         value: str,
         *,
         tags: list[str] | None = None,
+        key: str | None = None,
+        clear_key: bool = False,
+        kind: str | None = None,
     ) -> bool:
-        """Update a fact's value (and tags if given). Returns False if absent.
+        """Update a fact's value (and optional tags, key, kind). Returns False if absent.
 
-        ``updated_at`` is always refreshed; tags are only rewritten when
+        ``updated_at`` is always refreshed; tags/key/kind are rewritten when
         explicitly supplied. Raises ValueError on an empty value.
         """
         if not isinstance(value, str) or not value.strip():
@@ -638,16 +641,26 @@ class MemoryStore:
         now = _now()
         try:
             self._conn.execute("BEGIN IMMEDIATE")
+            set_clauses = ["value = ?", "updated_at = ?"]
+            params: list[Any] = [clean_value, now]
+
             if tags is not None:
-                cur = self._conn.execute(
-                    "UPDATE facts SET value = ?, tags = ?, updated_at = ? WHERE id = ?",
-                    (clean_value, _encode_tags(clean_tags), now, fact_id),
-                )
-            else:
-                cur = self._conn.execute(
-                    "UPDATE facts SET value = ?, updated_at = ? WHERE id = ?",
-                    (clean_value, now, fact_id),
-                )
+                set_clauses.append("tags = ?")
+                params.append(_encode_tags(clean_tags))
+            if clear_key:
+                set_clauses.append("key = NULL")
+            elif key is not None and key.strip():
+                set_clauses.append("key = ?")
+                params.append(redact_secrets(key.strip()))
+            if kind is not None and kind.strip():
+                set_clauses.append("kind = ?")
+                params.append(kind.strip())
+
+            params.append(fact_id)
+            cur = self._conn.execute(
+                f"UPDATE facts SET {', '.join(set_clauses)} WHERE id = ?",  # nosec B608
+                params,
+            )
             updated = cur.rowcount > 0
             self._conn.commit()
         except Exception:

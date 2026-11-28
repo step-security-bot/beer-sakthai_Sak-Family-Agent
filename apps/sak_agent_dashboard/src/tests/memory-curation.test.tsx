@@ -129,6 +129,75 @@ describe("Memory Curation API: POST /api/gateway/memory/edit", () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it("rejects malicious or unknown persona shard path with 400", async () => {
+    const req = new NextRequest("http://localhost:3000/api/gateway/memory/edit", {
+      method: "POST",
+      body: JSON.stringify({
+        id: 1,
+        persona: "../../etc/passwd",
+        value: "malicious test",
+      }),
+    });
+    const res = await editPOST(req);
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.ok).toBe(false);
+    expect(json.error).toMatch(/Invalid persona/);
+  });
+
+  it("clears fact key when key is explicitly set to null", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "sak-memory-clear-key-"));
+    const personaDir = path.join(tmpDir, "sakthai");
+    fs.mkdirSync(personaDir, { recursive: true });
+    const dbPath = path.join(personaDir, "memory.db");
+
+    const db = new Database(dbPath);
+    db.exec(`
+      CREATE TABLE facts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL DEFAULT 'note',
+        key TEXT,
+        value TEXT NOT NULL,
+        source_session TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        tags TEXT
+      );
+      INSERT INTO facts (id, kind, key, value, created_at, updated_at, tags)
+      VALUES (7, 'note', 'will_be_cleared', 'initial value', 1700000000, 1700000000, '[]');
+    `);
+    db.close();
+
+    const prevHome = process.env.SAKTHAI_HOME;
+    process.env.SAKTHAI_HOME = tmpDir;
+
+    try {
+      const req = new NextRequest("http://localhost:3000/api/gateway/memory/edit", {
+        method: "POST",
+        body: JSON.stringify({
+          id: 7,
+          persona: "sakthai",
+          value: "new value with cleared key",
+          key: null,
+        }),
+      });
+
+      const res = await editPOST(req);
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expect(json.ok).toBe(true);
+      expect(json.fact.key).toBeNull();
+
+      const checkDb = new Database(dbPath);
+      const row = checkDb.prepare("SELECT * FROM facts WHERE id = 7").get() as Record<string, unknown>;
+      expect(row.key).toBeNull();
+      checkDb.close();
+    } finally {
+      process.env.SAKTHAI_HOME = prevHome;
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("MemoryExplorer Curation & In-Place Editing UI", () => {

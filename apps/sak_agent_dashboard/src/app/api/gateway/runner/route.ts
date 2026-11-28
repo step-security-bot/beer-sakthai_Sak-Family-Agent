@@ -42,23 +42,44 @@ interface RunnerRequestBody {
   provider?: string;
 }
 
-function findRepoRoot(): string {
+let cachedRepoRoot: string | null = null;
+
+async function findRepoRoot(): Promise<string> {
+  if (cachedRepoRoot) return cachedRepoRoot;
   let curr = process.cwd();
   for (let i = 0; i < 5; i++) {
-    if (
-      fs.existsSync(path.join(curr, "pyproject.toml")) &&
-      fs.existsSync(path.join(curr, "personas"))
-    ) {
+    try {
+      await fs.promises.access(path.join(curr, "pyproject.toml"));
+      await fs.promises.access(path.join(curr, "personas"));
+      cachedRepoRoot = curr;
       return curr;
+    } catch {
+      // not at this directory level
     }
     const parent = path.dirname(curr);
     if (parent === curr) break;
     curr = parent;
   }
-  return process.cwd();
+  cachedRepoRoot = process.cwd();
+  return cachedRepoRoot;
 }
 
 export async function POST(request: Request): Promise<Response> {
+  const authSecret =
+    process.env.SAKTHAI_RUNNER_SECRET ||
+    process.env.SAKTHAI_RUNNER_TOKEN ||
+    process.env.SAKTHAI_API_TOKEN;
+  if (authSecret) {
+    const authHeader = request.headers.get("authorization") || "";
+    const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+    if (token !== authSecret) {
+      return Response.json(
+        { error: "Unauthorized: Missing or invalid runner authorization token." },
+        { status: 401 }
+      );
+    }
+  }
+
   let body: RunnerRequestBody;
   try {
     body = (await request.json()) as RunnerRequestBody;
@@ -87,7 +108,7 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  const repoRoot = findRepoRoot();
+  const repoRoot = await findRepoRoot();
   const args: string[] = [
     "run",
     "sakthai",
@@ -95,6 +116,8 @@ export async function POST(request: Request): Promise<Response> {
     task,
     "--persona",
     persona,
+    "--stream",
+    "--verbose",
   ];
 
   if (body.dryRun) {
@@ -130,7 +153,21 @@ export async function POST(request: Request): Promise<Response> {
   const stream = new ReadableStream({
     start(controller) {
       const encoder = new TextEncoder();
+      let streamClosed = false;
+
+      const safeClose = () => {
+        if (!streamClosed) {
+          streamClosed = true;
+          try {
+            controller.close();
+          } catch {
+            // Already closed or detached
+          }
+        }
+      };
+
       const sendEvent = (eventData: Record<string, unknown>) => {
+        if (streamClosed) return;
         try {
           controller.enqueue(
             encoder.encode(`data: ${JSON.stringify(eventData)}\n\n`)
@@ -183,18 +220,23 @@ export async function POST(request: Request): Promise<Response> {
           sendEvent({
             type: "exit",
             code: 1,
+            status: "failed",
+            timestamp: new Date().toISOString(),
           });
-          controller.close();
+          safeClose();
         });
 
         child.on("close", (code: number | null, signal: string | null) => {
+          const isAborted = Boolean(signal) || code === 130 || code === 143;
+          const exitCode = signal ? null : (code ?? 0);
           sendEvent({
             type: "exit",
-            code: code ?? 0,
+            code: exitCode,
             signal: signal ?? null,
+            status: isAborted ? "aborted" : (exitCode === 0 ? "success" : "failed"),
             timestamp: new Date().toISOString(),
           });
-          controller.close();
+          safeClose();
         });
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : String(err);
@@ -205,8 +247,10 @@ export async function POST(request: Request): Promise<Response> {
         sendEvent({
           type: "exit",
           code: 1,
+          status: "failed",
+          timestamp: new Date().toISOString(),
         });
-        controller.close();
+        safeClose();
       }
 
       // Handle client cancellation/abort

@@ -255,10 +255,17 @@ export function RunnerDrawer({
               } else if (event.type === "error") {
                 appendLog("error", event.error);
               } else if (event.type === "exit") {
-                appendLog(
-                  "exit",
-                  `[EXIT] Process finished with exit code ${event.code}`
-                );
+                if (event.signal || event.status === "aborted") {
+                  appendLog(
+                    "exit",
+                    `[EXIT: ABORTED] Process terminated by ${event.signal || "user interrupt"}`
+                  );
+                } else {
+                  appendLog(
+                    "exit",
+                    `[EXIT] Process finished with exit code ${event.code ?? 0}`
+                  );
+                }
               }
             } catch {
               // Parse error on malformed event chunk

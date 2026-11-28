@@ -363,6 +363,88 @@ class GatewayMemoryManager:
         except Exception as exc:
             return {"ok": False, "status": "error", "error": str(exc)}
 
+    def edit_fact(
+        self,
+        persona: str,
+        fact_id: int,
+        value: str,
+        *,
+        key: str | None = None,
+        clear_key: bool = False,
+        kind: str | None = None,
+        tags: list[str] | None = None,
+        approval_token: str | None = None,
+    ) -> dict[str, Any]:
+        """Safely edit an existing fact in a persona's shard under DataLossGuardrail."""
+        target = persona.lower().strip()
+        if target not in PERSONA_LABELS and target != "default":
+            return {"ok": False, "status": "error", "error": f"Unknown persona '{persona}'"}
+
+        actual_target = target if target in PERSONA_LABELS else "sakthai"
+        if not value or not isinstance(value, str) or not value.strip():
+            return {
+                "ok": False,
+                "status": "error",
+                "error": "Fact value must be a non-empty string",
+            }
+
+        guardrail = DataLossGuardrail()
+        check = guardrail.verify_or_halt(value, approval_token=approval_token)
+        if check.blocked:
+            token = guardrail.generate_approval_token(value)
+            return {
+                "ok": False,
+                "status": "blocked",
+                "error": f"Destructive content detected: {check.reason}",
+                "impact": check.impact,
+                "approval_token": token,
+            }
+
+        try:
+            with self.store_factory(actual_target) as store:
+                existing = store.get_fact(fact_id)
+                if existing is None:
+                    return {
+                        "ok": False,
+                        "status": "not_found",
+                        "error": f"Fact ID {fact_id} not found in {actual_target} shard",
+                    }
+                success = store.update_fact(
+                    fact_id,
+                    value.strip(),
+                    tags=tags,
+                    key=key,
+                    clear_key=clear_key,
+                    kind=kind,
+                )
+                if not success:
+                    return {
+                        "ok": False,
+                        "status": "failed",
+                        "error": f"Failed to update fact ID {fact_id}",
+                    }
+                updated_fact = store.get_fact(fact_id)
+                fact_dict = {
+                    "id": fact_id,
+                    "persona": actual_target,
+                    "kind": updated_fact.kind if updated_fact else (kind or "note"),
+                    "key": updated_fact.key if updated_fact else None,
+                    "value": updated_fact.value if updated_fact else value,
+                    "tags": (getattr(updated_fact, "tags", []) or [])
+                    if updated_fact
+                    else (tags or []),
+                    "updated_at": updated_fact.updated_at if updated_fact else 0,
+                    "created_at": updated_fact.created_at if updated_fact else 0,
+                }
+                return {
+                    "ok": True,
+                    "status": "updated",
+                    "persona": actual_target,
+                    "fact": fact_dict,
+                }
+        except Exception as exc:
+            return {"ok": False, "status": "error", "error": str(exc)}
+
     def preview_memory_context(
         self,
         persona: str,

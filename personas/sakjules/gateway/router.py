@@ -624,6 +624,33 @@ class GatewayRouter:
             confirmed=confirmed,
         )
 
+    def handle_memory_edit_fact(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Safely edit a fact in a persona's shard under guardrail protection."""
+        persona = str(body.get("persona") or self.config.default_persona)
+        fact_id_raw = body.get("id") or body.get("fact_id")
+        try:
+            fact_id = int(fact_id_raw)  # type: ignore[arg-type]
+        except (ValueError, TypeError):
+            return {"ok": False, "status": "error", "error": "Invalid or missing 'id'"}
+
+        value = str(body.get("value") or "")
+        kind = str(body.get("kind") or "") if body.get("kind") else None
+        key_raw = body.get("key")
+        clear_key = key_raw is None and "key" in body and body["key"] is None
+        key = str(key_raw) if key_raw is not None else None
+        tags = body.get("tags")
+        approval_token = body.get("approval_token")
+        return self.memory_manager.edit_fact(
+            persona=persona,
+            fact_id=fact_id,
+            value=value,
+            key=key,
+            clear_key=clear_key,
+            kind=kind,
+            tags=list(tags) if isinstance(tags, list) else None,
+            approval_token=str(approval_token) if approval_token else None,
+        )
+
     def handle_memory_preview(self, body: dict[str, Any]) -> dict[str, Any]:
         """Simulate dynamic prompt injection for a test query."""
         persona = str(body.get("persona") or self.config.default_persona)

@@ -371,6 +371,25 @@ def test_update_fact_clears_tags_with_empty_list(store: MemoryStore) -> None:
     assert store.list_facts()[0].tags == []
 
 
+def test_update_fact_key_and_kind(store: MemoryStore) -> None:
+    fid = store.add_fact("original", key="k1", kind="note")
+    updated = store.update_fact(fid, "modified", key="k2", kind="fact")
+    assert updated is True
+    fact = store.get_fact(fid)
+    assert fact is not None
+    assert fact.value == "modified"
+    assert fact.key == "k2"
+    assert fact.kind == "fact"
+
+
+def test_update_fact_clear_key(store: MemoryStore) -> None:
+    fid = store.add_fact("has key", key="will_clear")
+    assert store.get_fact(fid).key == "will_clear"
+    updated = store.update_fact(fid, "cleared key", clear_key=True)
+    assert updated is True
+    assert store.get_fact(fid).key is None
+
+
 # -- list_facts date range filtering ------------------------------------
 
 

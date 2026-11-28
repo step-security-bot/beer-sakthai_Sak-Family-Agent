@@ -18,6 +18,7 @@
  */
 
 import fs from "fs";
+import path from "path";
 
 import Database from "better-sqlite3";
 
@@ -52,9 +53,10 @@ export interface WritableDatabase {
  * ever reached from a route handler declaring `runtime = "nodejs"`.
  */
 export function openDb<T>(file: string, read: (db: ReadonlyDatabase) => T): T | null {
-  if (!fs.existsSync(file)) return null;
+  const resolved = path.resolve(file);
+  if (!fs.existsSync(resolved)) return null;
 
-  const db = new Database(file, { readonly: true, fileMustExist: true }) as ReadonlyDatabase;
+  const db = new Database(resolved, { readonly: true, fileMustExist: true }) as ReadonlyDatabase;
   try {
     return read(db);
   } finally {
@@ -69,9 +71,10 @@ export function openDb<T>(file: string, read: (db: ReadonlyDatabase) => T): T | 
  * Returns null when the shard does not exist.
  */
 export function openWritableDb<T>(file: string, mutate: (db: WritableDatabase) => T): T | null {
-  if (!fs.existsSync(file)) return null;
+  const resolved = path.resolve(file);
+  if (!fs.existsSync(resolved)) return null;
 
-  const db = new Database(file, { readonly: false, fileMustExist: true }) as WritableDatabase;
+  const db = new Database(resolved, { readonly: false, fileMustExist: true }) as WritableDatabase;
   try {
     return mutate(db);
   } finally {
