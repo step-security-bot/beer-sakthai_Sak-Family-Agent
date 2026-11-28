@@ -1976,6 +1976,53 @@ def _hf_portfolio_summary(args: dict[str, Any], store: MemoryStore) -> str:
     return payload
 
 
+def _hf_scaffold_card(args: dict[str, Any], store: MemoryStore) -> str:
+    """Scaffold a Hugging Face README card with valid YAML frontmatter."""
+    from ..hf import hf_scaffold_card
+
+    repo_type = str(args.get("repo_type", "dataset")).strip()
+    preset = str(args.get("preset", "instruction-tuning")).strip()
+    title = str(args.get("title", "My Project")).strip()
+    license_val = str(args.get("license", "apache-2.0")).strip()
+    languages = args.get("languages")
+    if isinstance(languages, list):
+        languages = [str(x) for x in languages]
+    else:
+        languages = None
+
+    tags = args.get("tags")
+    if isinstance(tags, list):
+        tags = [str(x) for x in tags]
+    else:
+        tags = None
+
+    output_path = args.get("output_path")
+    if output_path:
+        output_path = str(output_path).strip()
+
+    content = hf_scaffold_card(
+        repo_type=repo_type,
+        preset=preset,
+        title=title,
+        license=license_val,
+        languages=languages,
+        tags=tags,
+        output_path=output_path,
+    )
+    return json.dumps(
+        {
+            "status": "ok",
+            "repo_type": repo_type,
+            "preset": preset,
+            "title": title,
+            "output_path": output_path,
+            "card_length": len(content),
+            "content": content,
+        },
+        indent=2,
+    )
+
+
 def _resolve_family_conflict(args: dict[str, Any], store: MemoryStore) -> str:
     """Resolve and clear sibling inter-agent conflicts in shared memory."""
     note = str(args.get("resolution_note", "")).strip()
@@ -2748,6 +2795,58 @@ BUILTIN_TOOLS: tuple[Tool, ...] = (
         },
         handler=_hf_portfolio_summary,
         annotations=_annotations(read_only=True, open_world=True),
+    ),
+    Tool(
+        name="hf_scaffold_card",
+        description=(
+            "Scaffold a production-grade Hugging Face README card with valid YAML frontmatter "
+            "for datasets, spaces, or models using domain presets."
+        ),
+        input_schema={
+            "type": "object",
+            "properties": {
+                "repo_type": {
+                    "type": "string",
+                    "description": "Type of repository ('dataset', 'space', or 'model').",
+                    "enum": ["dataset", "space", "model"],
+                    "default": "dataset",
+                },
+                "preset": {
+                    "type": "string",
+                    "description": (
+                        "Scaffolding preset. For dataset: 'instruction-tuning', 'dpo-preference', 'general-nlp'. "
+                        "For space: 'gradio-demo', 'streamlit-app', 'docker-custom'. For model: 'text-generation'."
+                    ),
+                    "default": "instruction-tuning",
+                },
+                "title": {
+                    "type": "string",
+                    "description": "Human-readable title of the asset.",
+                    "default": "My Project",
+                },
+                "license": {
+                    "type": "string",
+                    "description": "License identifier (e.g. 'apache-2.0', 'mit').",
+                    "default": "apache-2.0",
+                },
+                "languages": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Language codes (e.g. ['th', 'en']).",
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Custom tags or keywords.",
+                },
+                "output_path": {
+                    "type": "string",
+                    "description": "Optional file path to write the generated markdown card.",
+                },
+            },
+        },
+        handler=_hf_scaffold_card,
+        annotations=_annotations(destructive=True, idempotent=True),
     ),
     Tool(
         name="resolve_family_conflict",

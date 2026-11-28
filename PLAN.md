@@ -380,6 +380,13 @@ All completed historical tasks (`✅ Done` / `[x]`) have been removed from the a
 - [x] 2026-11-28 **Phase 3: Runtime Gateway `/v1/memory/facts/edit` Endpoint & UI State Parity** `[SakJules]` — Expose `POST /v1/memory/facts/edit` on Runtime Gateway with `DataLossGuardrail` validation, and merge edited facts into `MemoryExplorer.tsx` "All Shards" display.
 - [x] 2026-11-28 **Phase 4: Full Verification, Quality Gates & Pull Request Update** `[SakJules]` — Pass Vitest, Next.js build, ESLint, Python pytest (>=96% coverage floor), push to `feat/dashboard-interactive-runner`, and verify all CI checks pass on PR #2126.
 
+### 28. SakThai Hugging Face Governance, Dataset & Space Validators & Scaffolding Engine (2026-11-28)
+- [x] 2026-11-28 **Phase 1: Implement Validators & Scaffolder Engine (`personas/sakthai/hf.py`)** `[SakThai, SakJules]` — Add `hf_validate_dataset_card_metadata`, `hf_validate_space_metadata`, `hf_validate_any_card`, and `hf_scaffold_card` with domain presets (instruction-tuning, dpo-preference, gradio-demo, streamlit-app, text-generation).
+- [x] 2026-11-28 **Phase 2: CLI Integration (`personas/sakthai/cli/hf.py`)** `[SakThai, SakJules]` — Expose `sakthai hf validate-card` and `sakthai hf scaffold-card` with type detection, preset options, and JSON outputs.
+- [x] 2026-11-28 **Phase 3: Agent Tool Registration (`personas/sakthai/agent/tools.py`)** `[SakThai, SakJules]` — Register `hf_scaffold_card` in built-in agent tools with full input schema.
+- [x] 2026-11-28 **Phase 4: Comprehensive Unit Testing (`tests/`)** `[SakThai, SakJules]` — Author test suites covering all presets, edge cases, and warnings in `tests/test_hf_and_governance_tools.py` and `tests/test_cli_hf.py` maintaining $\ge 96.0\%$ coverage floor.
+- [x] 2026-11-28 **Phase 5: Full-Fleet Sync, Quality Gates & Direct Push to Main** `[SakThai, SakJules]` — Run `scripts/sync_personas.py` for 100% package parity, run `make lint`, strict `mypy`, `bandit`, and full pytest suite, verify `sakthai eval personas` (100% READY), and commit/push directly to `origin main`.
+
 ## 📋 Sub-Plans
 
 | Plan | Location | Status |

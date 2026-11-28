@@ -337,3 +337,180 @@ def test_hf_validate_card_metadata_errors_and_warnings(tmp_path: Any) -> None:
     assert res5["valid"] is True
     assert any("Recommended metadata missing" in w for w in res5["warnings"])
     assert any("'language' field should be str or list of str" in w for w in res5["warnings"])
+
+
+def test_hf_validate_dataset_card_metadata(tmp_path: Any) -> None:
+    from sakthai.hf import hf_validate_dataset_card_metadata
+
+    valid_ds = """---
+pretty_name: Thai Corpus
+language:
+- th
+- en
+license: apache-2.0
+task_categories:
+- text-classification
+tags:
+- nlp
+---
+# Thai Corpus
+Description here.
+"""
+    res1 = hf_validate_dataset_card_metadata(valid_ds)
+    assert res1["valid"] is True
+    assert res1["card_type"] == "dataset"
+    assert res1["errors"] == []
+    assert res1["metadata"]["license"] == "apache-2.0"
+
+    # Missing license
+    no_lic = "---\npretty_name: Foo\n---\n"
+    res2 = hf_validate_dataset_card_metadata(no_lic)
+    assert res2["valid"] is False
+    assert any("Missing required dataset metadata field: 'license'" in e for e in res2["errors"])
+
+    # Warnings for missing or wrong-type recommended fields
+    warn_ds = "---\nlicense: mit\ntask_categories: invalid_string\nlanguage: 123\n---\n"
+    res3 = hf_validate_dataset_card_metadata(warn_ds)
+    assert res3["valid"] is True
+    assert any("should be a list of task strings" in w for w in res3["warnings"])
+    assert any("'language' field should be str or list of str" in w for w in res3["warnings"])
+    assert any("Recommended dataset metadata missing: 'tags'" in w for w in res3["warnings"])
+
+    # File path test
+    p = tmp_path / "dataset_readme.md"
+    p.write_text(valid_ds, encoding="utf-8")
+    assert hf_validate_dataset_card_metadata(p)["valid"] is True
+
+
+def test_hf_validate_space_metadata(tmp_path: Any) -> None:
+    from sakthai.hf import hf_validate_space_metadata
+
+    valid_space = """---
+title: SakThai Explorer
+emoji: 🚀
+colorFrom: indigo
+colorTo: purple
+sdk: gradio
+sdk_version: 5.16.0
+app_file: app.py
+---
+# SakThai Explorer
+Space app.
+"""
+    res1 = hf_validate_space_metadata(valid_space)
+    assert res1["valid"] is True
+    assert res1["card_type"] == "space"
+    assert res1["errors"] == []
+
+    # Missing title, sdk, app_file
+    res2 = hf_validate_space_metadata("---\nemoji: 🚀\n---\n")
+    assert res2["valid"] is False
+    assert any("Missing required space metadata field: 'title'" in e for e in res2["errors"])
+    assert any("Missing required space metadata field: 'sdk'" in e for e in res2["errors"])
+    assert any("Missing required space metadata field: 'app_file'" in e for e in res2["errors"])
+
+    # Invalid SDK
+    res3 = hf_validate_space_metadata("---\ntitle: Foo\nsdk: unknown_sdk\napp_file: app.py\n---\n")
+    assert res3["valid"] is False
+    assert any("Invalid space sdk" in e for e in res3["errors"])
+
+    # Warnings for emoji and colorFrom
+    warn_space = "---\ntitle: Foo\nsdk: streamlit\napp_file: main.py\n---\n"
+    res4 = hf_validate_space_metadata(warn_space)
+    assert res4["valid"] is True
+    assert any("missing: 'emoji'" in w for w in res4["warnings"])
+    assert any("missing: 'colorFrom' or 'colorTo'" in w for w in res4["warnings"])
+
+
+def test_hf_validate_any_card_dispatch(tmp_path: Any) -> None:
+    from sakthai.hf import hf_validate_any_card
+
+    # Explicit types
+    assert (
+        hf_validate_any_card("---\nlicense: mit\n---\n", repo_type="model")["card_type"] == "model"
+    )
+    assert (
+        hf_validate_any_card("---\nlicense: mit\n---\n", repo_type="dataset")["card_type"]
+        == "dataset"
+    )
+    assert (
+        hf_validate_any_card(
+            "---\ntitle: T\nsdk: gradio\napp_file: app.py\n---\n", repo_type="space"
+        )["card_type"]
+        == "space"
+    )
+
+    # Auto-detection
+    space_card = "---\ntitle: Demo\nsdk: gradio\napp_file: app.py\n---\n"
+    assert hf_validate_any_card(space_card)["card_type"] == "space"
+
+    ds_card = "---\nlicense: mit\ntask_categories: [text-generation]\n---\n"
+    assert hf_validate_any_card(ds_card)["card_type"] == "dataset"
+
+    model_card = "---\nlicense: apache-2.0\npipeline_tag: text-generation\n---\n"
+    assert hf_validate_any_card(model_card)["card_type"] == "model"
+
+    # Bad format
+    bad_res = hf_validate_any_card("no frontmatter here")
+    assert bad_res["valid"] is False
+    assert bad_res["card_type"] == "unknown"
+
+
+def test_hf_scaffold_card_all_presets(tmp_path: Any) -> None:
+    from sakthai.hf import hf_scaffold_card, hf_validate_any_card
+
+    # Dataset presets
+    presets_dataset = ["instruction-tuning", "dpo-preference", "general-nlp"]
+    for p in presets_dataset:
+        out = hf_scaffold_card("dataset", p, title=f"Dataset {p}", license="mit")
+        val = hf_validate_any_card(out)
+        assert val["valid"] is True, f"Failed for {p}: {val['errors']}"
+        assert val["card_type"] == "dataset"
+
+    # Space presets
+    presets_space = ["gradio-demo", "streamlit-app", "docker-custom"]
+    for p in presets_space:
+        out = hf_scaffold_card("space", p, title=f"Space {p}")
+        val = hf_validate_any_card(out)
+        assert val["valid"] is True, f"Failed for {p}: {val['errors']}"
+        assert val["card_type"] == "space"
+
+    # Model preset
+    model_out = hf_scaffold_card(
+        "model", "text-generation", title="Model Gen", license="apache-2.0"
+    )
+    val_model = hf_validate_any_card(model_out)
+    assert val_model["valid"] is True
+    assert val_model["card_type"] == "model"
+
+    # Write to file
+    out_file = tmp_path / "sub" / "README.md"
+    written = hf_scaffold_card("dataset", "instruction-tuning", output_path=out_file)
+    assert out_file.exists()
+    assert out_file.read_text(encoding="utf-8") == written
+
+
+def test_hf_scaffold_card_agent_tool(tmp_path: Any) -> None:
+    from sakthai.agent.tools import tool_by_name
+
+    tool = tool_by_name("hf_scaffold_card")
+    assert tool is not None
+    assert tool.name == "hf_scaffold_card"
+    assert "repo_type" in tool.input_schema["properties"]
+    assert "preset" in tool.input_schema["properties"]
+
+    store = MemoryStore(tmp_path / "mem.db")
+    result_raw = tool.handler(
+        {
+            "repo_type": "dataset",
+            "preset": "dpo-preference",
+            "title": "Thai DPO Pairings",
+            "license": "apache-2.0",
+        },
+        store,
+    )
+    res = json.loads(result_raw)
+    assert res["status"] == "ok"
+    assert res["repo_type"] == "dataset"
+    assert res["preset"] == "dpo-preference"
+    assert "Thai DPO Pairings" in res["content"]
