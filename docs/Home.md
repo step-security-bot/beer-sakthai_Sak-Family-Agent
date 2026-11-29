@@ -129,6 +129,7 @@ uv run sakthai memory family     # Inspect shared memory across all 6 family mem
 make lint                        # Run Ruff checks across repository
 uv run mypy personas/sakthai     # Strict static typing verification
 uv run bandit -c pyproject.toml -r personas/sakthai  # Security vulnerability scan
+uv run sakthai ci audit          # Audit GitHub Actions workflows and CI health
 make test                        # Execute pytest suite (enforces >= 96% coverage)
 ```
 
@@ -145,6 +146,7 @@ make test                        # Execute pytest suite (enforces >= 96% coverag
 
 ### 🛡️ Security & Quality Gates
 - [[Security Policy|SECURITY]] — Vulnerability reporting, token sanitization, and security gates.
+- [[CI/CD Analytics & Fleet Optimization|ci-cd-analytics]] — Comprehensive 190-workflow audit and PR bottleneck optimization.
 - [[Dependency Security Guide|manage-your-dependency-security]] — GitHub supply chain security implementation.
 - [[StepSecurity Integration|stepsecurity-integration]] — Outbound network hardening and CI telemetry.
 - [[Marketplace Actions Catalog|marketplace-actions-catalog]] — Immutable SHA-pinned action registry.
