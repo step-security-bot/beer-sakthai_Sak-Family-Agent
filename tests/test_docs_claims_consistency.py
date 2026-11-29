@@ -76,3 +76,16 @@ class TestDocsClaimsConsistency(unittest.TestCase):
             r"\*\*Status:\*\*\s*Accepted",
             "ADR-0001 still records a stale Status; the decision has been made",
         )
+
+    def test_stale_plans_are_marked_superseded(self) -> None:
+        stale = (
+            "docs/superpowers/plans/2026-11-13-whole-repo-refactor.md",
+            "docs/superpowers/plans/2026-11-16-update-every-readme.md",
+        )
+        for rel in stale:
+            text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+            self.assertIn(
+                "SUPERSEDED",
+                text[:2000].upper(),
+                f"{rel} must carry a superseded banner in its first 2000 characters",
+            )
