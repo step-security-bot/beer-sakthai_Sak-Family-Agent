@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 import unittest
 from pathlib import Path
@@ -69,15 +68,43 @@ class TestSpecifyConstitution(unittest.TestCase):
         self.assertEqual(data["speckit_version"], "0.15.1")
 
     def test_specify_bash_scripts_syntax(self) -> None:
-        """All bash scripts in .specify/scripts/bash/ must be syntax-clean."""
+        """All bash scripts in .specify/scripts/bash/ must be syntax-clean and
+        tracked as executable in git (mode 100755).
+
+        The executable check consults git's recorded mode via ``git ls-files
+        --stage`` rather than runtime ``os.access(X_OK)``: the committer's
+        intent lives in git's index, and runtime perms can be stripped by a
+        runner's checkout config (``core.fileMode=false`` or
+        ``.gitattributes`` normalization), which caused this test to flake on
+        GitHub-hosted runners even though every script was mode 100755 in
+        git. Git's recorded mode is deterministic across runners.
+        """
         self.assertTrue(SCRIPTS_DIR.is_dir(), f"Missing scripts dir: {SCRIPTS_DIR}")
         script_files = sorted(SCRIPTS_DIR.glob("*.sh"))
         self.assertGreater(len(script_files), 0, "No bash scripts found in .specify/scripts/bash/")
 
+        # One ``git ls-files --stage`` call for every tracked script in the
+        # directory; parse the result once and reuse it per script below.
+        ls_files = subprocess.run(
+            ["git", "ls-files", "--stage", "--", str(SCRIPTS_DIR)],
+            capture_output=True,
+            text=True,
+            check=True,
+            cwd=str(REPO_ROOT),
+        )
+        git_modes: dict[str, str] = {}
+        for line in ls_files.stdout.splitlines():
+            parts = line.split(maxsplit=3)
+            if len(parts) == 4:
+                mode, _sha, _stage, path = parts
+                git_modes[Path(path).name] = mode
+
         for script in script_files:
-            self.assertTrue(
-                os.access(script, os.X_OK),
-                f"Script must be executable: {script.name}",
+            self.assertEqual(
+                git_modes.get(script.name),
+                "100755",
+                f"Script must be tracked as executable (git mode 100755), "
+                f"got {git_modes.get(script.name)!r}: {script.name}",
             )
             result = subprocess.run(
                 ["bash", "-n", str(script)],
