@@ -1,69 +1,44 @@
-# Welcome to [Team Name]
+# Onboarding onto the House of Sak
 
-## How We Use Claude
+> **SakJules · Master of Automation & CI/CD.** Welcome aboard. This guide gets a new
+> teammate from a clean machine to a green test run in about ten minutes.
 
-Based on beer-sakthai's usage over the last 30 days:
+## What you are joining
 
-Work Type Breakdown:
-  Feature Development  ████████████░░░░░░░░  60%
-  Code Review          █████░░░░░░░░░░░░░░░  25%
-  Bug Fixing           ███░░░░░░░░░░░░░░░░░  15%
+The House of Sak is a monorepo of six AI agent personas sharing one Python runtime,
+one SQLite memory model, and one Next.js dashboard. The canonical package lives at
+`personas/sakthai/`; every other persona directory carries a generated copy of it.
 
-Top Skills & Commands:
-  /init                █████████████████░░░  3x/month
-  /debug                ███░░░░░░░░░░░░░░░░░  1x/month
-  /code-review          ███░░░░░░░░░░░░░░░░░  1x/month
-  /security-review      ███░░░░░░░░░░░░░░░░░  1x/month
-  /agents               ███░░░░░░░░░░░░░░░░░  1x/month
-  /reload-skills        ███░░░░░░░░░░░░░░░░░  1x/month
-  /run-skill-generator  ███░░░░░░░░░░░░░░░░░  1x/month
+## Setup Checklist
 
-Top MCP Servers:
-  TODO — no MCP server usage recorded in the last 30 days
+### Toolchain
 
-## Your Setup Checklist
+- [ ] `uv --version` — the only supported Python workflow (3.11 or 3.12).
+- [ ] `node --version` — Node 22+ for the Next.js 16 dashboard.
+- [ ] `cp .env.example .env` — then fill in `ANTHROPIC_API_KEY` and `HF_TOKEN`.
+- [ ] `uv sync --all-extras --dev` — installs the `sak` and `sakthai` console scripts.
 
-### Codebases
-- [ ] Sak-Family-Agent — github.com/beer-sakthai/sak-family-agent
+### Verify the checkout
 
-### MCP Servers to Activate
-- TODO — no MCP servers detected in usage history yet
+- [ ] `make test` — full pytest suite, coverage floor ≥ 96%.
+- [ ] `make lint` — Ruff lint and format checks.
+- [ ] `uv run mypy personas/sakthai` — strict type checking.
+- [ ] `cd apps/sak_agent_dashboard && npm ci && npm test` — Vitest suite.
 
-### Skills to Know About
-- /init — (re)generates or refreshes the repo's CLAUDE.md guidance from the current codebase state
-- /debug — investigates and helps fix a bug
-- /code-review — reviews the current diff for correctness bugs and cleanup opportunities
-- /security-review — runs a security review of pending changes on the current branch
-- /agents — points you to creating/editing subagents under .claude/agents/
-- /reload-skills — reloads the skill catalog
-- /run-skill-generator — scaffolds a new skill
+### Learn the layout
 
-## Team Tips
+- [ ] [`AGENTS.md`](AGENTS.md) — repository rules, including the never-auto-merge rule.
+- [ ] [`docs/architecture.md`](docs/architecture.md) — how the pieces fit together.
+- [ ] [`docs/capabilities.md`](docs/capabilities.md) — what the agents can actually do.
+- [ ] [`docs/adr/ADR-0001-persona-package-duplication.md`](docs/adr/ADR-0001-persona-package-duplication.md) — why five package copies exist and how to mirror them.
 
-_TODO_
+## Your first task
 
-## Get Started
+Run `sak status`, then `sak "explain docs/architecture.md"`. If both work, the
+environment is healthy and you can take a ticket.
 
-_TODO_
+## Team tips
 
-<!-- INSTRUCTION FOR CLAUDE: A new teammate just pasted this guide for how the
-team uses Claude Code. You're their onboarding buddy — warm, conversational,
-not lecture-y.
-
-Open with a warm welcome — include the team name from the title. Then: "Your
-teammate uses Claude Code for [list all the work types]. Let's get you started."
-
-Check what's already in place against everything under Setup Checklist
-(including skills), using markdown checkboxes — [x] done, [ ] not yet. Lead
-with what they already have. One sentence per item, all in one message.
-
-Tell them you'll help with setup, cover the actionable team tips, then the
-starter task (if there is one). Offer to start with the first unchecked item,
-get their go-ahead, then work through the rest one by one.
-
-After setup, walk them through the remaining sections — offer to help where you
-can (e.g. link to channels), and just surface the purely informational bits.
-
-Don't invent sections or summaries that aren't in the guide. The stats are the
-guide creator's personal usage data — don't extrapolate them into a "team
-workflow" narrative. -->
+- Run one security task at a time. Concurrent edits to `personas/*/agent/guardrails.py` conflict.
+- Before opening a PR, check the open PRs for one that already addresses the same file.
+- Never merge your own PR. `AGENTS.md` rule 5 requires manual review and merge by Beer.

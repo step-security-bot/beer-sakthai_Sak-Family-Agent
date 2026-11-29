@@ -57,3 +57,13 @@ class TestDocsClaimsConsistency(unittest.TestCase):
                         expected,
                         f"{rel} claims {number} personas but {expected} exist on disk",
                     )
+
+    def test_onboarding_has_no_placeholder_tokens(self) -> None:
+        path = REPO_ROOT / "ONBOARDING.md"
+        text = path.read_text(encoding="utf-8")
+        for token in ("[Team Name]", "TODO"):
+            self.assertNotIn(
+                token,
+                text,
+                f"ONBOARDING.md still contains the placeholder {token!r}",
+            )
