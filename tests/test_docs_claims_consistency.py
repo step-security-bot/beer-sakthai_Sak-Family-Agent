@@ -1,0 +1,59 @@
+"""Governance documents must agree with the persona roster on disk.
+
+``HOUSE_OF_SAK.md`` once claimed five personas and stated that SakTan's
+directory had been removed, while ``personas/saktan/`` held 331 files and the
+root README claimed six personas online. This test pins the roster count to
+disk so the two cannot drift apart again.
+"""
+
+from __future__ import annotations
+
+import re
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+PERSONAS_DIR = REPO_ROOT / "personas"
+
+# Documents that assert a persona count in prose.
+COUNT_CLAIMING_DOCS = ("HOUSE_OF_SAK.md", "README.md", "docs/SOUL.md")
+
+# Phrases that assert the roster size.
+_COUNT_PATTERNS = (
+    re.compile(r"\b(?P<n>Five|Six|seven|\d+)\s+personas\b", re.IGNORECASE),
+    re.compile(r"\b(?P<n>\d+)\s+personas\s+(?:are|remain)\b", re.IGNORECASE),
+)
+
+_WORD_NUMBERS = {"five": 5, "six": 6, "seven": 7}
+
+
+def _on_disk_persona_count() -> int:
+    return sum(
+        1 for slug in PERSONAS_DIR.iterdir() if slug.is_dir() and (slug / "SOUL.md").is_file()
+    )
+
+
+class TestDocsClaimsConsistency(unittest.TestCase):
+    def test_on_disk_persona_count_is_six(self) -> None:
+        self.assertEqual(_on_disk_persona_count(), 6)
+
+    def test_governance_docs_agree_with_persona_roster(self) -> None:
+        expected = _on_disk_persona_count()
+        for rel in COUNT_CLAIMING_DOCS:
+            path = REPO_ROOT / rel
+            if not path.is_file():
+                continue
+            text = path.read_text(encoding="utf-8")
+            for pattern in _COUNT_PATTERNS:
+                for match in pattern.finditer(text):
+                    raw = match.group("n")
+                    number = _WORD_NUMBERS.get(raw.lower(), None)
+                    if number is None and raw.isdigit():
+                        number = int(raw)
+                    if number is None:
+                        continue
+                    self.assertEqual(
+                        number,
+                        expected,
+                        f"{rel} claims {number} personas but {expected} exist on disk",
+                    )
