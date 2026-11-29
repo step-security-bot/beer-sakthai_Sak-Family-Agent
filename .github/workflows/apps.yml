@@ -63,7 +63,7 @@ jobs:
           cache-dependency-path: apps/sak_agent_dashboard/package-lock.json
 
       - name: Install
-        run: npm ci
+        run: npm ci --no-workspaces
 
       - name: Lint
         run: npm run lint

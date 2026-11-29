@@ -407,6 +407,11 @@ All completed historical tasks (`✅ Done` / `[x]`) have been removed from the a
 - [x] 2026-11-29 **Phase 5: 100% Harden-Runner Egress Security & Shared Tool Caching** `[SakJules]` — Inject StepSecurity Harden-Runner into remaining 78 workflows lacking egress filtering; standardize `uv` and `npm` caching; verify 100% supply-chain coverage.
 - [x] 2026-11-29 **Phase 6: Full Verification, Quality Gates & Pull Request Delivery** `[SakJules]` — Verify 6-persona parity, pass `make lint`, `mypy`, `bandit`, `zizmor`, security audits, and full test suite ($\ge 96.0\%$ coverage); submit PR for Beer's review without auto-merge.
 
+### 32. CI Failure Fixes & Docker Build Cloud Integration (2026-11-29)
+- [x] 2026-11-29 **Phase 1: CI Failure Remediation** `[SakJules]` — Resolve git whitespace checks by stripping trailing whitespace in `docs/ci-cd-analytics.md` and fix npm workspaces resolution in `apps.yml` by using `--no-workspaces` for clean install.
+- [x] 2026-11-29 **Phase 2: Docker Build Cloud Integration** `[SakJules]` — Add Docker Build Cloud job (`docker`) to `ci.yml` and synchronize endpoint `sakthai001/sak-family-agent` in `build.yml` with strict SHA pinning, Harden-Runner egress monitoring, and cache/registry output logic.
+- [x] 2026-11-29 **Phase 3: Verification & PR Delivery** `[SakJules]` — Verify `make lint`, `python3 scripts/audit_repo_security.py`, `pytest`, and push fix to PR #2135 without auto-merge.
+
 ## 📋 Sub-Plans
 
 | Plan | Location | Status |
