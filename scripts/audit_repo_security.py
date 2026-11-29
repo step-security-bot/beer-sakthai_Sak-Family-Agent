@@ -55,13 +55,33 @@ def audit_workflows(repo_root: Path) -> dict[str, Any]:
     unpinned_count = 0
     harden_runner_count = 0
     unpinned_references: list[str] = []
+    auto_merge_violations: list[str] = []
 
-    for yml in workflows_dir.glob("*.yml"):
+    auto_merge_actions = {
+        "fastify/github-action-merge-dependabot",
+        "reitermarkus/automerge",
+        "casassg/auto-merge-bot",
+        "BaharaJr/merge-pr",
+        "desbo/merge-pr-action",
+        "nicklegan/github-repo-self-approve-action",
+        "ahmadnassri/action-dependabot-auto-merge",
+        "halostatue/dependabot-automerge",
+        "invi5H/dependabot-automerge",
+    }
+
+    for yml in sorted(workflows_dir.glob("*.yml")) + sorted(workflows_dir.glob("*.yaml")):
         total_workflows += 1
         content = yml.read_text(encoding="utf-8")
 
         if "step-security/harden-runner" in content:
             harden_runner_count += 1
+
+        if "gh pr merge" in content:
+            auto_merge_violations.append(f"{yml.name}: contains 'gh pr merge'")
+
+        for action in auto_merge_actions:
+            if action in content:
+                auto_merge_violations.append(f"{yml.name}: uses auto-merge action '{action}'")
 
         for line in content.splitlines():
             line = line.strip()
@@ -86,6 +106,7 @@ def audit_workflows(repo_root: Path) -> dict[str, Any]:
         "unpinned_action_references": unpinned_count,
         "harden_runner_workflows": harden_runner_count,
         "unpinned_details": unpinned_references,
+        "auto_merge_violations": auto_merge_violations,
     }
 
 
@@ -165,12 +186,21 @@ def run_audit(as_json: bool = False) -> int:
         cred_results.get("status", "").upper(),
         cred_results.get("leak_count", 0),
     )
-    logger.info("Auto-Merge Policy:           %s", report["auto_merge_policy"])
+    auto_merge_count = len(workflow_results.get("auto_merge_violations", []))
+    logger.info(
+        "Auto-Merge Policy:           %s (%s)",
+        report["auto_merge_policy"],
+        "CLEAN" if auto_merge_count == 0 else f"{auto_merge_count} VIOLATIONS",
+    )
     logger.info("Test Coverage Floor:         %s", report["coverage_floor"])
     logger.info("=" * 65)
 
     if cred_results.get("leak_count", 0) > 0:
         logger.error("❌ FAILED: Plaintext secrets detected in active code!")
+        return 1
+
+    if auto_merge_count > 0:
+        logger.error("❌ FAILED: %d auto-merge violations detected!", auto_merge_count)
         return 1
 
     logger.info("✅ PASSED: Repository security & governance audit verified clean.")

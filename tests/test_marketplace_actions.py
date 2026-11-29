@@ -27,7 +27,6 @@ PINNED_ACTIONS = {
     "renovatebot/github-action": "acdd6bda8b035c99ce59d5675816af2aa65a1774",
     "wearerequired/lint-action": "124229c6e2974984ba137c67a499ba28bfc33e33",
     "actions/create-github-app-token": "f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc",
-    "fastify/github-action-merge-dependabot": "73ec4cbb5e56df5591eae286972d5b2201ffe90f",
     "seferov/pr-lint-action": "cbef81c153f36262fbcd92fe97d6c6b8736d891d",
     "Optimal-AI/PR-Label-Checker": "48d46fe6336aedcbb836ca580e86f195f9d14b01",
     "trstringer/manual-approval": "fa642940caf8412403569b28b2db4a1df08a83a3",
@@ -57,22 +56,16 @@ PINNED_ACTIONS = {
     "rubensflinco/gemini-code-review-action": "eff35325520e8afcd9ed86618920a4804925c05f",
     "jgunnink/gemini-review-bot": "a1912666a1c394f0f7b51cb0910d02d54c1a93f7",
     "stefanzweifel/git-auto-commit-action": "d0b01107b5db882071f96de5dd4b54961ea93f4c",
-    "ahmadnassri/action-dependabot-auto-merge": "45fc124d949b19b6b8bf6645b6c9d55f4f9ac61a",
     "autofix-ci/action": "c5b2d67aa2274e7b5a18224e8171550871fc7e4a",
     "necojackarc/auto-request-review": "9a4b11888f2d60c79120c5413f13eb63febc2b68",
     "wow-actions/auto-assign": "67fafa03df61d7e5f201734a2fa60d1ab111880d",
     "lucasbento/auto-close-issues": "667e4f3cd71f2760a3869680944b8df55325b005",
-    "reitermarkus/automerge": "634d0a4b51134c163eee182ac9aa79133eb33e8d",
     "mschilde/auto-label-merge-conflicts": "3fdaf1c8b3f8e5b0f88753d9cb3c9c779370b3ef",
     "JAI0705/DevOps_Pipeline_healer_agent": "a23105b6783cdd78c9a1417f1d20d66d5cb7598d",
     "Shawnchee/the-auditor": "fdc6bdd022bbe244c9134d14b8241f04e4537142",
     "johnmanjiro13/auto-reviewer-assign": "cac72d552c3f3163adfb7bc4a3f676163911d0ef",
     "3lvia/gh-actions-docs": "2db29362f0d6d92052f6fa49b71743af5f0c11f8",
-    "desbo/merge-pr-action": "1accf075c170137f89b939d6f5d7b2600d0dc344",
-    "casassg/auto-merge-bot": "5d2a038b1b9ac48a0ac698519001d3e6cd299747",
-    "BaharaJr/merge-pr": "28444c475789780e15b5b4f5e67a5309a7f48d6a",
     "devjoes/pr-automation": "b9f61eef9e676ad2253aa4a08a2313468e7e57b7",
-    "nicklegan/github-repo-self-approve-action": "bea11671222460fbc41ad06797a0de470985f602",
     "pratikmallya/autolabeler-codeowners": "cca9694441f25116fcb5d5f16757a6e43e5c4375",
     "Bhupesh-V/update-pr-reminder-action": "9ccd3478ba932042624093b7153300ce63a68b66",
     "salehhashemi1992/ai-code-guard": "769ff29bf912ecf13a432773cb8bbd076b850207",
@@ -81,11 +74,9 @@ PINNED_ACTIONS = {
     "vargiuscuola/genshdoc": "0f2a1895670c474de679631a33eae9369743af5f",
     "DiogoRibeiro7/safe-dependabot": "6108108e756497ce9c7b4e9e38d76fea453c1181",
     "onebalaban/DependabotHelper": "9455093e7f3d2338e9eeb42984865e29660e3ad8",
-    "invi5H/dependabot-automerge": "aea0b2bd7e72af2f06118ce377821568046589f6",
     "GavinMeierSonos/dependabot-action": "a0789e7b36fd4cf0ba2906e77568ae5deae85f95",
     "dependabot/fetch-metadata": "25dd0e34f4fe68f24cc83900b1fe3fe149efef98",
     "goatandsheep/dependabot-issue-action": "085384c6fc7247bf455bcd86178c6fc8a5ffc1d5",
-    "halostatue/dependabot-automerge": "61a7c53cf7dd144b2e874cb0bc163ed4d3a89f22",
     "github/automatic-contrib-prs": "fbb93799968fd54783c29339b95e9fcf888c8709",
     "chinthakagodawita/autoupdate": "0707656cd062a3b0cf8fa9b2cda1d1404d74437e",
     "inat-get/action-is-roadmap": "9fecd4863d39e5033e9c641a381e00d9c1a21265",
@@ -158,6 +149,19 @@ PINNED_ACTIONS = {
     "microsoft/security-devops-action": "cf28f87c67770dbaa208cce3665fafc849f77507",
 }
 
+# Auto-merge actions retired to enforce Beer's strict manual review mandate
+RETIRED_AUTO_MERGE_ACTIONS = {
+    "fastify/github-action-merge-dependabot": "73ec4cbb5e56df5591eae286972d5b2201ffe90f",
+    "ahmadnassri/action-dependabot-auto-merge": "45fc124d949b19b6b8bf6645b6c9d55f4f9ac61a",
+    "reitermarkus/automerge": "634d0a4b51134c163eee182ac9aa79133eb33e8d",
+    "desbo/merge-pr-action": "1accf075c170137f89b939d6f5d7b2600d0dc344",
+    "casassg/auto-merge-bot": "5d2a038b1b9ac48a0ac698519001d3e6cd299747",
+    "BaharaJr/merge-pr": "28444c475789780e15b5b4f5e67a5309a7f48d6a",
+    "nicklegan/github-repo-self-approve-action": "bea11671222460fbc41ad06797a0de470985f602",
+    "invi5H/dependabot-automerge": "aea0b2bd7e72af2f06118ce377821568046589f6",
+    "halostatue/dependabot-automerge": "61a7c53cf7dd144b2e874cb0bc163ed4d3a89f22",
+}
+
 
 def test_marketplace_workflows_exist_and_pinned() -> None:
     for action_name, expected_sha in PINNED_ACTIONS.items():
@@ -176,6 +180,15 @@ def test_marketplace_workflows_exist_and_pinned() -> None:
                         f"{workflow_path.name} uses unexpected SHA {sha} for {action_name}"
                     )
         assert found, f"No active workflow found utilizing {action_name}"
+
+    for action_name in RETIRED_AUTO_MERGE_ACTIONS:
+        for workflow_path in WORKFLOWS_DIR.glob("*.yml"):
+            if workflow_path.name.endswith(".lock.yml"):
+                continue
+            content = workflow_path.read_text(encoding="utf-8")
+            assert action_name not in content, (
+                f"Retired auto-merge action {action_name} still found in {workflow_path.name}"
+            )
 
 
 MARKETPLACE_WORKFLOW_FILES = [

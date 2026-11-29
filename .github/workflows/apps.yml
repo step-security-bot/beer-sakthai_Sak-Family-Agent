@@ -28,6 +28,8 @@ on:
       # persona-avatar.test.tsx fails when the two sets drift.
       - "docs/images/personas/**"
       - ".github/workflows/apps.yml"
+      - "package*.json"
+      - "tsconfig*.json"
 
 permissions:
   contents: read
@@ -61,7 +63,7 @@ jobs:
           cache-dependency-path: apps/sak_agent_dashboard/package-lock.json
 
       - name: Install
-        run: npm ci
+        run: npm ci --no-workspaces
 
       - name: Lint
         run: npm run lint
@@ -73,7 +75,13 @@ jobs:
         run: npm run build
 
       - name: Typecheck
-        run: npx tsc --noEmit
+        # `-p typescript` names the package providing the `tsc` binary. Without
+        # it, `npx tsc` resolves by binary name alone and falls back to the
+        # unrelated squat package `tsc@2.0.4` when the local `tsc` is hoisted
+        # elsewhere -- which happens here because root `package.json` declares
+        # `"workspaces": ["apps/*"]`, so the dashboard's typescript devdep
+        # lives in the workspace root's node_modules, not this subdir's.
+        run: npx -p typescript tsc --noEmit
 
       - name: Test
         run: npm test
