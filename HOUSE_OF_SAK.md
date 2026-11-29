@@ -60,7 +60,7 @@ Every component in this family shares one identity and one mission: to be a comp
 
 Models in the House of Sak are licensed under **Apache 2.0** (text gen) or **MIT** (TTS, datasets, Spaces).
 
-- **Repository license:** The Sak-Family-Agent repository itself is distributed under the [House of Sak Intellectual Property License](../LICENSE) — source-available, no redistribution.
+- **Repository license:** The Sak-Family-Agent repository itself is distributed under the [House of Sak Intellectual Property License](./LICENSE) — source-available, no redistribution.
 
 ---
 

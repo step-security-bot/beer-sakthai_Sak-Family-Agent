@@ -47,7 +47,7 @@ class TestDocsClaimsConsistency(unittest.TestCase):
             for pattern in _COUNT_PATTERNS:
                 for match in pattern.finditer(text):
                     raw = match.group("n")
-                    number = _WORD_NUMBERS.get(raw.lower(), None)
+                    number = _WORD_NUMBERS.get(raw.lower())
                     if number is None and raw.isdigit():
                         number = int(raw)
                     if number is None:
