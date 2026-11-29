@@ -58,7 +58,7 @@ export function getLaunchDarklyClient(config?: LaunchDarklyConfig): LDClient | n
   if (!edgeConfig && process.env.EDGE_CONFIG) {
     try {
       edgeConfig = createClient(process.env.EDGE_CONFIG);
-    } catch {
+    } catch (err: unknown) {
       console.error("Failed to initialize Vercel Edge Config client:", err);
       return null;
     }
@@ -71,7 +71,7 @@ export function getLaunchDarklyClient(config?: LaunchDarklyConfig): LDClient | n
   try {
     cachedClient = createLaunchDarklyInstance(clientSideId, edgeConfig, config?.options);
     return cachedClient;
-  } catch {
+  } catch (error: unknown) {
     console.error("Failed to initialize LaunchDarkly Vercel Server client:", error);
     return null;
   }
