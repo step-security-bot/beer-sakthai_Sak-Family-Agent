@@ -47,3 +47,16 @@ class TestRepoLayoutDrift(unittest.TestCase):
                 (REPO_ROOT / path).exists(),
                 f"README layout lists '{path}', which does not exist on disk",
             )
+
+    def test_dated_audits_are_consolidated(self) -> None:
+        docs_root = REPO_ROOT / "docs"
+        stragglers = [
+            p.name
+            for p in docs_root.glob("*.md")
+            if re.search(r"(test-coverage-audit|security_audit|repo-audit)", p.name)
+        ]
+        self.assertEqual(
+            stragglers,
+            [],
+            f"dated audit documents must live in docs/audits/, found {stragglers}",
+        )

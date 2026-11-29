@@ -584,7 +584,7 @@ migration is tracked in ADR-0001 and the improvement plan under
 | [`docs/superpowers/specs/`](docs/superpowers/specs/) | 16 design specifications that the plans above implement. |
 | [`docs/adr/`](docs/adr/) | Architecture decision records — currently ADR-0001 on the six-persona package duplication. |
 | [`PLAN.md`](PLAN.md) | The repository-wide status table and milestone tracker. |
-| [`docs/test-coverage-audit-2026-09-01.md`](docs/test-coverage-audit-2026-09-01.md) | The most recent measured coverage audit: **96.21%** branch coverage, 191 uncovered statements, 156 partial branches. |
+| [`docs/audits/test-coverage-audit-2026-09-01.md`](docs/audits/test-coverage-audit-2026-09-01.md) | The most recent measured coverage audit: **96.21%** branch coverage, 191 uncovered statements, 156 partial branches. |
 <!--END_SECTION:activity-->
 
 > **No GitHub Release has been published for this repository yet.** The package version is `2.0.0` (root `pyproject.toml`); release notes are tracked in [`CHANGELOG.md`](CHANGELOG.md).

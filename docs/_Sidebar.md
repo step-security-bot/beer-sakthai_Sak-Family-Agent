@@ -77,10 +77,10 @@
 ### 7. 📊 Ecosystem, Hugging Face & Community
 - [[HF Model Improvement Plan|hf-model-improvement-plan-2026-11]]
 - [[HF Cards Improvement Plan|hf-cards-improvement-plan]]
-- [[Repository Audit (2026-08)|repo-audit-2026-08-08]]
+- [[Repository Audit (2026-08)|audits/repo-audit-2026-08-08]]
 - [[Month One Retrospective|sakthai-month-one-retrospective]]
 - [[Original Parity Audit|og_parity_audit]]
-- [[Test Coverage History|test-coverage-audit-2026-09-01]]
+- [[Test Coverage History|audits/test-coverage-audit-2026-09-01]]
 - [[Learning Journal|LEARNING_JOURNAL]]
 - [[Whole Repo Refactor Plan|2026-11-13-whole-repo-refactor]]
 - [[Agent Personas Resilience|2026-11-16-agent-personas-resilience]]
