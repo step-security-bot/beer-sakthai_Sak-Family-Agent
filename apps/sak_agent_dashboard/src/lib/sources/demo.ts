@@ -16,6 +16,7 @@ import {
   demoPersonas,
   demoSessions,
   demoWorkflows,
+  mutateDemoWorkflows,
 } from "../demo";
 import type {
   AuditQuery,
@@ -23,6 +24,8 @@ import type {
   MemoryQuery,
   MetricsQuery,
   SessionQuery,
+  WorkflowBulkMutation,
+  WorkflowBulkMutationResult,
 } from "../source";
 
 export class DemoSource implements DashboardSource {
@@ -67,5 +70,9 @@ export class DemoSource implements DashboardSource {
         duration_seconds: 12,
       })),
     };
+  }
+
+  async mutateWorkflows(mutation: WorkflowBulkMutation): Promise<WorkflowBulkMutationResult> {
+    return mutateDemoWorkflows(mutation.action, mutation.run_ids, mutation.status);
   }
 }

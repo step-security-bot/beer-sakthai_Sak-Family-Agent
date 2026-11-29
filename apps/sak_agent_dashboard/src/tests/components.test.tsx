@@ -8,7 +8,7 @@
  */
 
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import ErrorBoundary from "@/app/error";
@@ -1232,6 +1232,144 @@ describe("WorkflowRuns", () => {
       "title",
       expect.stringContaining(`Step count: ${firstRun.step_count}`),
     );
+  });
+
+  it("supports multi-selection checkboxes without opening the step drawer", () => {
+    const onRunSelect = vi.fn();
+    render(
+      <WorkflowRuns runs={workflows.runs} onRunSelect={onRunSelect} openRunId={null} detail={null} />,
+    );
+
+    const selectAll = screen.getByRole("checkbox", {
+      name: "Select all workflow runs",
+    }) as HTMLInputElement;
+    expect(selectAll.checked).toBe(false);
+    expect(selectAll.indeterminate).toBe(false);
+    expect(screen.queryByTestId("workflow-bulk-toolbar")).not.toBeInTheDocument();
+
+    const firstCheckbox = screen.getByRole("checkbox", {
+      name: `Select workflow run ${workflows.runs[0].workflow_name}`,
+    });
+    fireEvent.click(firstCheckbox);
+
+    expect(onRunSelect).not.toHaveBeenCalled();
+    expect(selectAll.indeterminate).toBe(true);
+    expect(screen.getByTestId("workflow-bulk-toolbar")).toBeInTheDocument();
+    expect(screen.getByText("1 selected")).toBeInTheDocument();
+
+    fireEvent.click(selectAll);
+    expect(selectAll.checked).toBe(true);
+    expect(screen.getByText(`${workflows.runs.length} selected`)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.queryByTestId("workflow-bulk-toolbar")).not.toBeInTheDocument();
+  });
+
+  it("invokes onBulkStatusUpdate and onBulkArchive for selected runs", async () => {
+    const onBulkStatusUpdate = vi.fn().mockResolvedValue(undefined);
+    const onBulkArchive = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <WorkflowRuns
+        runs={workflows.runs}
+        onRunSelect={vi.fn()}
+        openRunId={null}
+        detail={null}
+        onBulkStatusUpdate={onBulkStatusUpdate}
+        onBulkArchive={onBulkArchive}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("checkbox", {
+        name: `Select workflow run ${workflows.runs[0].workflow_name}`,
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("checkbox", {
+        name: `Select workflow run ${workflows.runs[1].workflow_name}`,
+      }),
+    );
+
+    fireEvent.change(screen.getByLabelText("Bulk status"), {
+      target: { value: "failed" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Apply Status" }));
+
+    await waitFor(() => {
+      expect(onBulkStatusUpdate).toHaveBeenCalledWith(
+        [workflows.runs[0].run_id, workflows.runs[1].run_id],
+        "failed",
+      );
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId("workflow-bulk-toolbar")).not.toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all workflow runs" }));
+    fireEvent.click(screen.getByRole("button", { name: "Archive Selected" }));
+
+    await waitFor(() => {
+      expect(onBulkArchive).toHaveBeenCalledWith(workflows.runs.map((r) => r.run_id));
+    });
+  });
+
+  it("opens an 'Are you sure?' confirmation dialog for bulk delete and supports cancel/confirm", async () => {
+    const onBulkDelete = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <WorkflowRuns
+        runs={workflows.runs}
+        onRunSelect={vi.fn()}
+        openRunId={null}
+        detail={null}
+        onBulkDelete={onBulkDelete}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("checkbox", {
+        name: `Select workflow run ${workflows.runs[0].workflow_name}`,
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("checkbox", {
+        name: `Select workflow run ${workflows.runs[1].workflow_name}`,
+      }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete Selected" }));
+
+    const dialog = screen.getByTestId("workflow-delete-dialog");
+    expect(dialog).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(dialog).toHaveTextContent(/Are you sure/i);
+    expect(onBulkDelete).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByTestId("workflow-delete-dialog")).not.toBeInTheDocument();
+    expect(onBulkDelete).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete Selected" }));
+    expect(screen.getByTestId("workflow-delete-dialog")).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByTestId("workflow-delete-dialog")).not.toBeInTheDocument();
+    expect(onBulkDelete).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete Selected" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete Permanently" }));
+
+    await waitFor(() => {
+      expect(onBulkDelete).toHaveBeenCalledWith([
+        workflows.runs[0].run_id,
+        workflows.runs[1].run_id,
+      ]);
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId("workflow-delete-dialog")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("workflow-bulk-toolbar")).not.toBeInTheDocument();
+    });
   });
 });
 

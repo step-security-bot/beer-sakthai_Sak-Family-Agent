@@ -1,0 +1,115 @@
+# Reverse-synchronize documentation edits from GitHub Wiki (.wiki.git) back to docs/
+# Triggers on the gollum event when a wiki page is created or edited on GitHub
+# Opens an automated pull request for Beer's review and manual merge (never auto-merge)
+
+name: Wiki Reverse Sync
+
+on:
+  gollum:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wiki-reverse-sync
+  cancel-in-progress: false
+
+jobs:
+  reverse-sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Clone Wiki and Ingest Edits
+        id: ingest
+        run: |
+          mkdir -p /tmp/wiki
+          if ! git clone "https://github.com/${{ github.repository }}.wiki.git" /tmp/wiki; then
+            echo "Wiki git repository could not be cloned or does not exist."
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          python -c '
+          import shutil
+          from pathlib import Path
+
+          wiki_dir = Path("/tmp/wiki")
+          docs_dir = Path("docs")
+
+          if not wiki_dir.exists():
+              exit(0)
+
+          existing_docs = {p.stem.lower(): p for p in docs_dir.glob("**/*.md")}
+
+          for item in wiki_dir.glob("*.md"):
+              if item.name.lower() in ("_sidebar.md", "_footer.md", "home.md"):
+                  dest = docs_dir / item.name
+                  shutil.copy2(item, dest)
+                  continue
+              stem_lower = item.stem.lower()
+              if stem_lower in existing_docs:
+                  dest = existing_docs[stem_lower]
+              else:
+                  dest = docs_dir / item.name
+              shutil.copy2(item, dest)
+          '
+
+          python scripts/sync_wiki.py --docs-dir docs --lint || echo "Warning: Lint detected potential issues in wiki edits."
+
+          if git diff --quiet docs/; then
+            echo "No documentation changes detected from wiki."
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_changes=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create Pull Request for Wiki Edits
+        if: steps.ingest.outputs.has_changes == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          branch_name="auto/wiki-reverse-sync-${{ github.run_number }}"
+          git config user.name "SakJules [Bot]"
+          git config user.email "sakjules@users.noreply.github.com"
+          git checkout -b "$branch_name"
+          git add docs/
+          git commit -m "docs(wiki): reverse-sync web updates from GitHub Wiki"
+          git push "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" "$branch_name"
+
+          cat << 'EOF' > /tmp/pr_body.md
+          **SakJules · Master of Automation & CI/CD.**
+
+          Automated reverse-synchronization of web edits made in GitHub Wiki to the repository documentation under `docs/`.
+
+          ### Verification & Review Protocol
+          - Triggered by `gollum` event on GitHub Wiki.
+          - Validated with `python scripts/sync_wiki.py --docs-dir docs --lint`.
+          - **Note:** Never merged automatically per repository safety guidelines. Awaiting Beer's review and manual merge.
+          EOF
+
+          gh pr create \
+            --title "docs(wiki): reverse-sync edits from GitHub Wiki" \
+            --body-file /tmp/pr_body.md \
+            --head "$branch_name" \
+            --base main

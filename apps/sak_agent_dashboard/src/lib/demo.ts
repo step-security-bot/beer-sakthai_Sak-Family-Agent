@@ -364,25 +364,79 @@ export function demoAudit(query?: {
   };
 }
 
+const demoWorkflowStatusOverrides = new Map<string, string>();
+const demoArchivedWorkflowIds = new Set<string>();
+const demoDeletedWorkflowIds = new Set<string>();
+
+export function mutateDemoWorkflows(
+  action: "update_status" | "archive" | "delete",
+  runIds: string[],
+  status?: string,
+): { updated: string[]; archived: string[]; deleted: string[]; missing: string[] } {
+  const knownIds = new Set(
+    ["demo-run-1", "demo-run-2", "demo-run-3", "demo-run-4"].filter(
+      (id) => !demoArchivedWorkflowIds.has(id) && !demoDeletedWorkflowIds.has(id),
+    ),
+  );
+  const updated: string[] = [];
+  const archived: string[] = [];
+  const deleted: string[] = [];
+  const missing: string[] = [];
+
+  for (const id of runIds) {
+    if (!knownIds.has(id)) {
+      missing.push(id);
+      continue;
+    }
+    if (action === "archive") {
+      demoArchivedWorkflowIds.add(id);
+      demoWorkflowStatusOverrides.delete(id);
+      archived.push(id);
+    } else if (action === "delete") {
+      demoDeletedWorkflowIds.add(id);
+      demoArchivedWorkflowIds.delete(id);
+      demoWorkflowStatusOverrides.delete(id);
+      deleted.push(id);
+    } else if (action === "update_status" && status) {
+      demoWorkflowStatusOverrides.set(id, status);
+      updated.push(id);
+    }
+  }
+
+  return { updated, archived, deleted, missing };
+}
+
+export function resetDemoWorkflows(): void {
+  demoWorkflowStatusOverrides.clear();
+  demoArchivedWorkflowIds.clear();
+  demoDeletedWorkflowIds.clear();
+}
+
 export function demoWorkflows(limit = 100): WorkflowsPayload {
   const runs: WorkflowRunSummary[] = [
     ["nightly-consolidation", "completed", 6, 0],
     ["hf-card-refresh", "completed", 4, 0],
     ["eval-sweep", "failed", 5, 1],
     ["persona-skill-audit", "running", 3, 0],
-  ].map(([name, status, steps, failed], i) => {
-    const started = new Date((EPOCH - i * 21_600) * 1000).toISOString();
-    const running = status === "running";
-    return {
-      run_id: `demo-run-${i + 1}`,
-      workflow_name: name as string,
-      status: status as string,
-      started_at: started,
-      finished_at: running ? null : new Date((EPOCH - i * 21_600 + 95) * 1000).toISOString(),
-      duration_seconds: running ? null : 95,
-      step_count: steps as number,
-      failed_steps: failed as number,
-    };
-  });
+  ]
+    .map(([name, baseStatus, steps, failed], i) => {
+      const runId = `demo-run-${i + 1}`;
+      const status = demoWorkflowStatusOverrides.get(runId) ?? (baseStatus as string);
+      const started = new Date((EPOCH - i * 21_600) * 1000).toISOString();
+      const running = status === "running";
+      return {
+        run_id: runId,
+        workflow_name: name as string,
+        status,
+        started_at: started,
+        finished_at: running ? null : new Date((EPOCH - i * 21_600 + 95) * 1000).toISOString(),
+        duration_seconds: running ? null : 95,
+        step_count: steps as number,
+        failed_steps: failed as number,
+      };
+    })
+    .filter(
+      (run) => !demoArchivedWorkflowIds.has(run.run_id) && !demoDeletedWorkflowIds.has(run.run_id),
+    );
   return { runs: runs.slice(0, Math.min(500, Math.max(1, limit))) };
 }

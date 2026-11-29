@@ -29,12 +29,14 @@ graph TD
         Memory[(🧠 SQLite Supermemory)]
         Dashboard[📊 Next.js Dashboard]
         MCP[🔌 Model Context Protocol & Tools]
+        KB[📚 Karpathy LLM Knowledge Base]
     end
     
     SakThai & SakKing & SakTan & SakSee & SakSit & SakJules --- Core
     Core --- Memory
     Core --- Dashboard
     Core --- MCP
+    Core --- KB
 ```
 
 ---
@@ -52,7 +54,7 @@ The family balances specialization, emotional charge, and operational boundaries
 | **SakSit** | `@saksit_agent_bot` | Social / Content Specialist | Hugging Face Router | `beer-sakthai/saksit-agent`, `Sak-Family-Agent` | [[SakSit SOUL\|saksit_soul_template]] |
 | **SakJules** | `@sakjules_agent_bot` | Master of GitHub, CI/CD & Automation | Hugging Face Router | `beer-sakthai/Sak-Family-Agent` | [[SakJules SOUL\|sakjules_soul_template]] |
 
-*For deep character backgrounds and emotional charge protocols, read the [[Family Agents Character Guide\|family-agents-character-guide]] and [[Shared SOUL\|SOUL]].*
+*For deep character backgrounds and emotional charge protocols, read the [[Family Agents Character Guide|family-agents-character-guide]] and [[Shared SOUL|SOUL]].*
 
 ---
 
@@ -60,12 +62,33 @@ The family balances specialization, emotional charge, and operational boundaries
 
 Work proceeds through the six sacred stages, ensuring every task is deliberate, verified, and preserved:
 
-1. **[[Dream\|Dream]]**: Understand the vision, recall past preferences, and define high-leverage goals without premature assumptions.
-2. **[[Hope\|Hope]]**: Explore options, compare local vs. remote pathways, and craft concrete, low-risk execution plans.
-3. **[[Care\|Care]]**: Implement solutions with surgical precision, strict type hints, and 96%+ test coverage floor.
-4. **[[Joy\|Joy]]**: Experience and celebrate clean builds, green tests, and validated deliverables.
-5. **[[Trust\|Trust]]**: Verify security, execute linters (`ruff`, `bandit`, `mypy`), and complete pull request quality gates.
-6. **[[Growth\|Growth]]**: Capture lessons into persistent Supermemory, update documentation, and feed improvements forward.
+1. **[[Dream|Dream]]**: Understand the vision, recall past preferences, and define high-leverage goals without premature assumptions.
+2. **[[Hope|Hope]]**: Explore options, compare local vs. remote pathways, and craft concrete, low-risk execution plans.
+3. **[[Care|Care]]**: Implement solutions with surgical precision, strict type hints, and 96%+ test coverage floor.
+4. **[[Joy|Joy]]**: Experience and celebrate clean builds, green tests, and validated deliverables.
+5. **[[Trust|Trust]]**: Verify security, execute linters (`ruff`, `bandit`, `mypy`), and complete pull request quality gates.
+6. **[[Growth|Growth]]**: Capture lessons into persistent Supermemory, update documentation, and feed improvements forward.
+
+---
+
+## 🧠 Karpathy LLM Knowledge Base
+
+The repository includes a Karpathy-style autonomous knowledge base architecture (`docs/knowledge-base/`):
+
+- **[[Schema & Conventions|SCHEMA]]**: 3-layer architecture comprising immutable raw sources, structured entity graphs, and conceptual abstractions.
+- **[[Master Index|index]]**: Unified catalog linking all knowledge entities, concepts, and ingested sources.
+- **[[Provenance Log|log]]**: Chronological operation log ensuring transparent provenance for all automated updates.
+
+```bash
+# Ingest raw source notes or research papers
+uv run sakthai wiki ingest raw_paper.md --title "Attention Is All You Need" --category papers --tag transformer --tag ml
+
+# Search knowledge base and documentation
+uv run sakthai wiki query "transformer"
+
+# Check wiki and knowledge base integrity
+uv run sakthai wiki lint
+```
 
 ---
 
@@ -93,6 +116,11 @@ uv run sakthai status            # View current active persona and memory state
 uv run sakthai run "instruction" # Execute prompt with default lead persona
 uv run sakthai chat --persona sakjules # Interactive chat session with SakJules
 
+# Wiki & Knowledge Base Operations
+uv run sakthai wiki status       # Documentation statistics and entity counts
+uv run sakthai wiki lint         # Validate wikilinks, broken links, and syntax
+uv run sakthai wiki sync --wiki-dir ../Sak-Family-Agent.wiki # Sync to GitHub Wiki
+
 # Memory Operations
 uv run sakthai memory show       # View persistent memories
 uv run sakthai memory family     # Inspect shared memory across all 6 family members
@@ -109,17 +137,17 @@ make test                        # Execute pytest suite (enforces >= 96% coverag
 ## 📚 Essential Documentation Links
 
 ### 🏛️ Architecture & System Design
-- [[Architecture Overview\|architecture]] — Layer diagrams, SQLite schemas, and runtime boundaries.
-- [[Capabilities Guide\|capabilities]] — Tool inventory, memory operators, and provider configurations.
-- [[Runtimes & Model Providers\|runtimes]] — CLI, agent loop, and local vs. cloud model backends.
-- [[Plugins & MCP Protocol\|plugins]] — Extensibility model, MCP servers, and skill interfaces.
-- [[Inter-Agent Protocol\|inter-agent-communication-protocol]] — Communication contracts and handoffs.
+- [[Architecture Overview|architecture]] — Layer diagrams, SQLite schemas, and runtime boundaries.
+- [[Capabilities Guide|capabilities]] — Tool inventory, memory operators, and provider configurations.
+- [[Runtimes & Model Providers|runtimes]] — CLI, agent loop, and local vs. cloud model backends.
+- [[Plugins & MCP Protocol|plugins]] — Extensibility model, MCP servers, and skill interfaces.
+- [[Inter-Agent Protocol|inter-agent-communication-protocol]] — Communication contracts and handoffs.
 
 ### 🛡️ Security & Quality Gates
-- [[Security Policy\|SECURITY]] — Vulnerability reporting, token sanitization, and security gates.
-- [[Dependency Security Guide\|manage-your-dependency-security]] — GitHub supply chain security implementation.
-- [[StepSecurity Integration\|stepsecurity-integration]] — Outbound network hardening and CI telemetry.
-- [[Marketplace Actions Catalog\|marketplace-actions-catalog]] — Immutable SHA-pinned action registry.
+- [[Security Policy|SECURITY]] — Vulnerability reporting, token sanitization, and security gates.
+- [[Dependency Security Guide|manage-your-dependency-security]] — GitHub supply chain security implementation.
+- [[StepSecurity Integration|stepsecurity-integration]] — Outbound network hardening and CI telemetry.
+- [[Marketplace Actions Catalog|marketplace-actions-catalog]] — Immutable SHA-pinned action registry.
 
 ---
 

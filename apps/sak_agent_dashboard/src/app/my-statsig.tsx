@@ -16,9 +16,14 @@ export default function MyStatsig({ children }: { children: React.ReactNode }) {
     // custom: { plan: 'premium' }
   };
 
+  const sdkKey = process.env.NEXT_PUBLIC_STATSIG_CLIENT_KEY;
+  if (!sdkKey) {
+    return <>{children}</>;
+  }
+
   return (
     <StatsigProvider
-      sdkKey={process.env.NEXT_PUBLIC_STATSIG_CLIENT_KEY!}
+      sdkKey={sdkKey}
       user={user}
       options={{ logLevel: LogLevel.Debug }}
     >

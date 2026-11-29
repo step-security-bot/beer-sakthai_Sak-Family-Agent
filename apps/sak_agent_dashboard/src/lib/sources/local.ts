@@ -44,6 +44,8 @@ import type {
   MemoryQuery,
   MetricsQuery,
   SessionQuery,
+  WorkflowBulkMutation,
+  WorkflowBulkMutationResult,
 } from "../source";
 
 /** Matches `web/api.py:MAX_SESSION_SCAN`. */
@@ -726,6 +728,62 @@ export class LocalFsSource implements DashboardSource {
         };
       }),
     };
+  }
+
+  async mutateWorkflows(mutation: WorkflowBulkMutation): Promise<WorkflowBulkMutationResult> {
+    const dir = path.resolve(this.workflowDir());
+    const archiveDir = path.join(dir, "archive");
+    const updated: string[] = [];
+    const archived: string[] = [];
+    const deleted: string[] = [];
+    const missing: string[] = [];
+
+    for (const runId of mutation.run_ids) {
+      if (!SAFE_ID.test(runId)) {
+        missing.push(runId);
+        continue;
+      }
+      const file = path.resolve(dir, `${runId}.json`);
+      if (!file.startsWith(dir + path.sep) || !fs.existsSync(file)) {
+        missing.push(runId);
+        continue;
+      }
+
+      if (mutation.action === "archive") {
+        fs.mkdirSync(archiveDir, { recursive: true });
+        const dest = path.resolve(archiveDir, `${runId}.json`);
+        if (!dest.startsWith(archiveDir + path.sep)) {
+          missing.push(runId);
+          continue;
+        }
+        const data = readJson(file);
+        if (data) {
+          data.archived_at = new Date().toISOString();
+          fs.writeFileSync(dest, JSON.stringify(data, null, 2));
+          fs.unlinkSync(file);
+        } else {
+          fs.renameSync(file, dest);
+        }
+        archived.push(runId);
+      } else if (mutation.action === "delete") {
+        fs.unlinkSync(file);
+        deleted.push(runId);
+      } else if (mutation.action === "update_status" && mutation.status) {
+        const data = readJson(file);
+        if (!data) {
+          missing.push(runId);
+          continue;
+        }
+        data.status = mutation.status.toUpperCase();
+        if (mutation.status !== "running" && !data.end_time) {
+          data.end_time = new Date().toISOString();
+        }
+        fs.writeFileSync(file, JSON.stringify(data, null, 2));
+        updated.push(runId);
+      }
+    }
+
+    return { updated, archived, deleted, missing };
   }
 }
 

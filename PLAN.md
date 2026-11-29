@@ -342,6 +342,7 @@ All completed historical tasks (`✅ Done` / `[x]`) have been removed from the a
 - [x] 2026-11-28 **Phase 1: Remediation & Regression Testing** `[SakJules]` — Remediate Bandit security findings uploaded to GitHub Code Scanning (alert #21877 B311 pseudo-random generation in `evaluation_tasks/graders.py`, alert #21878 B110 try-except-pass in `evaluation_tasks/graders.py`, alert #21879 B110 try-except-pass in `scripts/audit_repo_security.py`), harden companion scripts (`consolidate_skills_to_480.py`, `organize_skills.py`), author comprehensive unit tests in `tests/test_code_scanning_alerts.py`, and verify zero Bandit findings across whole repository.
 - [x] 2026-11-28 **Phase 2: Quality Gates & Pull Request Delivery** `[SakJules]` — Run full verification suite (pytest with $\ge 96\%$ coverage, ruff, mypy, bandit, zizmor, repo security audit, workflow concurrency audit), push to branch `alert-fix-21878`, open pull request for Beer's review and manual merge (never auto-merge).
 
+<<<<<<< HEAD
 ### 22. Sak-Family MCP Gateway & Microsoft 365 Copilot Integration (2026-11-27)
 - [x] 2026-11-27 **Phase 1: Implementation Plan & Subsystem Architecture** `[SakJules]` — Author `docs/superpowers/plans/2026-11-27-sak-mcp-gateway-m365.md` detailing Microsoft 365 declarative agent (manifest v1.17, declarativeAgent v1.0, ai-plugin v2.4 with RemoteMCPServer), Entra ID JWT validation gateway, Work IQ client, Docker Compose + Caddy HTTPS proxy, and strict memory boundary.
 - [x] 2026-11-27 **Phase 2: M365 Copilot Package Source & Packaging Utility** `[SakJules]` — Create `services/sak-mcp-gateway/microsoft365/` containing `manifest.json`, `declarativeAgent.json`, `ai-plugin.json` (MCP v2.4 schema), `package_app.py`, and color/outline icons.
@@ -392,10 +393,17 @@ All completed historical tasks (`✅ Done` / `[x]`) have been removed from the a
 - [x] 2026-11-28 **Phase 1: Pin and Make the Image Buildable** — Pin the base image by digest (alert #21882, line 1) and replace the unpinned `pip install .` (alert #21883, line 11) with the hash-locked pattern from `infra/servicequotebot/docker/Dockerfile`: uv pinned by digest exports `uv.lock`, then `pip install --require-hashes`. The old line also failed to build (no `README.md` or `src/` yet at that step), so the image now runs from `PYTHONPATH=/app/src`.
 - [/] **Phase 2: Regression Test & Delivery** — Add a test that pins the Dockerfile's base image and installs, run the quality gates, and merge on green CI.
 
+### 30. Unified Wiki & Knowledge Architecture (2026-11-28)
+- [x] 2026-11-28 **Phase 1: CLI 'sak wiki' Command Suite & Link Integrity Validator** `[SakJules]` — Implement `personas/sakthai/cli/wiki.py` with commands (`init`, `lint`, `sync`, `status`, `ingest`, `query`), register under `sak wiki`, synchronize across all 6 personas via `scripts/sync_personas.py`, enhance `scripts/sync_wiki.py` with `--lint` flag and broken link validation, and add comprehensive unit tests in `tests/test_cli_wiki.py` and `tests/test_sync_wiki.py`.
+- [x] 2026-11-28 **Phase 2: Docs & Navigation Taxonomy Overhaul** `[SakJules]` — Restructure `docs/_Sidebar.md` and `docs/Home.md` into the 7-tier navigation taxonomy, audit/standardize canonical `[[Display Text|Target-Page]]` wikilinks, ensure responsive persona SVG avatar cards and Mermaid diagrams, and verify 0 broken links and 0 orphaned pages via `sak wiki lint`.
+- [x] 2026-11-28 **Phase 3: Bidirectional CI/CD Workflows (`gollum` & Forward Sync)** `[SakJules]` — Harden `.github/workflows/wiki-sync.yml` with preflight validation, implement `.github/workflows/wiki-reverse-sync.yml` triggered on `gollum` events to emit automated Pull Requests for Beer's review, and add regression tests in `tests/test_workflow_cache_hygiene.py`.
+- [x] 2026-11-28 **Phase 4: LLM Knowledge Base Integration & Full Quality Gates** `[SakJules]` — Scaffold Karpathy-style `docs/knowledge-base/` (`SCHEMA.md`, `index.md`, `log.md`, `raw/`, `entities/`, `concepts/`, `queries/`), verify 6-persona parity, pass all security audits, strict mypy, bandit, zizmor, and pytest suite ($\ge 96\%$ coverage floor), push branch and deliver PR (never auto-merge).
+
 ## 📋 Sub-Plans
 
 | Plan | Location | Status |
 |---|---|---|
+| Unified Wiki & Knowledge Architecture | [`docs/superpowers/plans/2026-11-28-unified-wiki-and-knowledge-architecture.md`](./docs/superpowers/plans/2026-11-28-unified-wiki-and-knowledge-architecture.md) | 🟢 Complete (2026-11-28) — All 4 phases verified |
 | Dashboard Interactive Runner & Curation | [`docs/plans/2026-11-28-sak-agent-dashboard-interactive-runner.md`](./docs/plans/2026-11-28-sak-agent-dashboard-interactive-runner.md) | 🟢 Complete (2026-11-28) — All 5 phases verified |
 | SakSit Phase 2 Enhancements | [`docs/plans/2026-11-27-saksit-phase2-enhancements.md`](./docs/plans/2026-11-27-saksit-phase2-enhancements.md) | 🟢 Complete (2026-11-27) — All 5 TDD phases verified |
 | Sak MCP Gateway & M365 Copilot | [`docs/superpowers/plans/2026-11-27-sak-mcp-gateway-m365.md`](./docs/superpowers/plans/2026-11-27-sak-mcp-gateway-m365.md) | 🟢 Complete (2026-11-27) — All 5 phases verified |

@@ -1,0 +1,5 @@
+{
+  "name": "Sak-Agent-Family Dashboard",
+  "description": "Read-only analytics over the SakThai agent family: runs, latency, memory shards, workflows, and guardrail events.",
+  "requestFramePermissions": []
+}

@@ -22,7 +22,7 @@ import StitchStudio from "@/components/StitchStudio";
 import SystemView from "@/components/SystemView";
 import { TeamPipelineVisualizer } from "@/components/TeamPipelineVisualizer";
 import { ToastStack, useToasts } from "@/components/Toasts";
-import WorkflowRuns from "@/components/WorkflowRuns";
+import WorkflowRuns, { type BulkWorkflowStatus } from "@/components/WorkflowRuns";
 import {
   useDensity,
   usePresentation,
@@ -960,6 +960,100 @@ export default function Home() {
                   openRunId={runId}
                   detail={activeRunDetail}
                   isLoadingDetail={runId !== null && activeRunDetail === null}
+                  onBulkStatusUpdate={async (runIds, status: BulkWorkflowStatus) => {
+                    const response = await fetch(`/api/workflows${qsFamilyWide()}`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        action: "update_status",
+                        run_ids: runIds,
+                        status,
+                      }),
+                    });
+                    if (!response.ok) {
+                      const errPayload = (await response.json().catch(() => null)) as {
+                        message?: string;
+                      } | null;
+                      const message = errPayload?.message ?? "Failed to update workflow statuses";
+                      pushToast("error", message);
+                      throw new Error(message);
+                    }
+                    const payload = (await response.json()) as ApiEnvelope<{
+                      updated: string[];
+                      runs: WorkflowsPayload["runs"];
+                    }>;
+                    setWorkflows({ runs: payload.data.runs });
+                    setLastUpdatedAt(Date.now());
+                    const count = payload.data.updated.length || runIds.length;
+                    pushToast(
+                      "success",
+                      `Updated ${count} ${count === 1 ? "run" : "runs"} to ${status}.`,
+                    );
+                  }}
+                  onBulkArchive={async (runIds) => {
+                    const response = await fetch(`/api/workflows${qsFamilyWide()}`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        action: "archive",
+                        run_ids: runIds,
+                      }),
+                    });
+                    if (!response.ok) {
+                      const errPayload = (await response.json().catch(() => null)) as {
+                        message?: string;
+                      } | null;
+                      const message = errPayload?.message ?? "Failed to archive workflow runs";
+                      pushToast("error", message);
+                      throw new Error(message);
+                    }
+                    const payload = (await response.json()) as ApiEnvelope<{
+                      archived: string[];
+                      runs: WorkflowsPayload["runs"];
+                    }>;
+                    setWorkflows({ runs: payload.data.runs });
+                    if (runId && runIds.includes(runId)) {
+                      patchView({ run: null });
+                    }
+                    setLastUpdatedAt(Date.now());
+                    const count = payload.data.archived.length || runIds.length;
+                    pushToast(
+                      "success",
+                      `Archived ${count} ${count === 1 ? "run" : "runs"}.`,
+                    );
+                  }}
+                  onBulkDelete={async (runIds) => {
+                    const response = await fetch(`/api/workflows${qsFamilyWide()}`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        action: "delete",
+                        run_ids: runIds,
+                      }),
+                    });
+                    if (!response.ok) {
+                      const errPayload = (await response.json().catch(() => null)) as {
+                        message?: string;
+                      } | null;
+                      const message = errPayload?.message ?? "Failed to delete workflow runs";
+                      pushToast("error", message);
+                      throw new Error(message);
+                    }
+                    const payload = (await response.json()) as ApiEnvelope<{
+                      deleted: string[];
+                      runs: WorkflowsPayload["runs"];
+                    }>;
+                    setWorkflows({ runs: payload.data.runs });
+                    if (runId && runIds.includes(runId)) {
+                      patchView({ run: null });
+                    }
+                    setLastUpdatedAt(Date.now());
+                    const count = payload.data.deleted.length || runIds.length;
+                    pushToast(
+                      "success",
+                      `Deleted ${count} ${count === 1 ? "run" : "runs"}.`,
+                    );
+                  }}
                 />
               ) : (
                 <PanelSkeleton label="Loading workflow runs" />

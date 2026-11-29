@@ -59,6 +59,21 @@ export interface MetricsQuery {
   personas?: string[] | null;
 }
 
+export type WorkflowBulkAction = "update_status" | "archive" | "delete";
+
+export interface WorkflowBulkMutation {
+  action: WorkflowBulkAction;
+  run_ids: string[];
+  status?: string;
+}
+
+export interface WorkflowBulkMutationResult {
+  updated: string[];
+  archived: string[];
+  deleted: string[];
+  missing: string[];
+}
+
 /** Everything a dashboard route can ask for, independent of where it comes from. */
 export interface DashboardSource {
   readonly kind: DataSource;
@@ -69,6 +84,7 @@ export interface DashboardSource {
   getAudit(query?: AuditQuery): Promise<AuditPayload>;
   getWorkflows(limit?: number): Promise<WorkflowsPayload>;
   getWorkflow(runId: string): Promise<WorkflowRunDetail | null>;
+  mutateWorkflows?(mutation: WorkflowBulkMutation): Promise<WorkflowBulkMutationResult>;
 }
 
 /** Wrap a payload in the same envelope shape the Python API returns. */
