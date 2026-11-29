@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  automerge:
     name: Verify Dependabot PR
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -30,12 +30,13 @@ jobs:
         id: check
         env:
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          EVENT_ACTOR: ${{ github.actor }}
         run: |
-          if [ "$PR_AUTHOR" = "dependabot[bot]" ]; then
+          if [ "$PR_AUTHOR" = "dependabot[bot]" ] && [ "$EVENT_ACTOR" = "dependabot[bot]" ]; then
             echo "is_dependabot=true" >> "$GITHUB_OUTPUT"
           else
             echo "is_dependabot=false" >> "$GITHUB_OUTPUT"
-            echo "PR authored by $PR_AUTHOR; Dependabot check bypassed."
+            echo "PR authored by $PR_AUTHOR (event actor $EVENT_ACTOR); Dependabot check bypassed."
           fi
       - name: Label PR as Ready for Beer Review
         if: steps.check.outputs.is_dependabot == 'true'

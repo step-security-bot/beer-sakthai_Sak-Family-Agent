@@ -549,5 +549,6 @@ def test_no_auto_merge_actions() -> None:
             if action in content:
                 violations.append(f"{wf.name}: uses auto-merge action '{action}'")
 
-    assert not violations, f"Auto-merge violations detected (Beer manual merge required):\n" + "\n".join(violations)
-
+    assert not violations, (
+        "Auto-merge violations detected (Beer manual merge required):\n" + "\n".join(violations)
+    )
