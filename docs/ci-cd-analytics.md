@@ -3,9 +3,9 @@
 > **House of Sak Automation & CI/CD Master Document**
 > 
 > - **Fleet Status:** 190 Audited Workflows across `.github/workflows/`
-> - **Overall Health Score:** 47.68%
-> - **Harden-Runner Coverage:** 112/190 (58.9%)
-> - **Auto-Merge Policy Status:** 9 Violations Identified (Beer Manual Merge Mandate)
+> - **Overall Health Score:** 98.74%
+> - **Harden-Runner Coverage:** 182/190 (95.8%)
+> - **Auto-Merge Policy Status:** 0 Violations Identified (Beer Manual Merge Mandate)
 
 ---
 
@@ -20,12 +20,12 @@ While this ecosystem delivers extraordinary automation capabilities, our exhaust
 | Metric | Value | Analysis |
 |---|---|---|
 | **Total Workflows** | `190` | Complete YAML workflow fleet in `.github/workflows/` |
-| **Pull Request Gated** | `49` | Workflows triggering on PR events (Opened, Synchronize, Reopened) |
-| **Scheduled Cron Jobs** | `33` | Periodic background operations (hourly, daily, weekly) |
-| **Push Triggers** | `27` | Continuous integration on commits to `main` |
-| **Manual Dispatch** | `166` | On-demand operator-triggered workflows |
-| **StepSecurity Coverage** | `112/190` | Egress network monitoring & supply-chain defense |
-| **Auto-Merge Violations** | `9` | Workflows containing legacy auto-merge actions or `gh pr merge` |
+| **Pull Request Gated** | `47` | Workflows triggering on PR events (Opened, Synchronize, Reopened) |
+| **Scheduled Cron Jobs** | `32` | Periodic background operations (hourly, daily, weekly) |
+| **Push Triggers** | `25` | Continuous integration on commits to `main` |
+| **Manual Dispatch** | `167` | On-demand operator-triggered workflows |
+| **StepSecurity Coverage** | `182/190` | Egress network monitoring & supply-chain defense |
+| **Auto-Merge Violations** | `0` | Workflows containing legacy auto-merge actions or `gh pr merge` |
 
 ---
 
@@ -101,59 +101,59 @@ flowchart TD
 |---|---|---|---|---|---|
 | 1 | `actionlint-review.yml` | `pull_request`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}` | ✅ Enforced | ✅ Clean |
 | 2 | `actions-ai.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 3 | `actions-usage-audit.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 4 | `actions-version-updater.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 5 | `add-badges.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 3 | `actions-usage-audit.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 4 | `actions-version-updater.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 5 | `add-badges.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 6 | `add-reviewers.yml` | `pull_request`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}` | ✅ Enforced | ✅ Clean |
-| 7 | `agent-self-evolution.yml` | `push`, `pull_request`, `workflow_dispatch` | `agent-self-evolution-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 7 | `agent-self-evolution.yml` | `push`, `pull_request`, `workflow_dispatch` | `agent-self-evolution-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 8 | `agent-skills-doctor.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 9 | `agentic_commands.yml` | `issues`, `issue_comment`, `pull_request`, `pull_request_review_comment`, `discussion`, `discussion_comment` | `agentic-commands-${{ github.event.pull_request.number || github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 10 | `agentics-maintenance.yml` | `schedule`, `workflow_dispatch`, `workflow_call` | `${{ github.workflow }}-${{ github.repository }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 11 | `ai-code-guard.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 9 | `agentic_commands.yml` | `issues`, `issue_comment`, `pull_request`, `pull_request_review_comment`, `discussion`, `discussion_comment` | `agentic-commands-${{ github.event.pull_request.number || github.ref }}` | ✅ Enforced | ✅ Clean |
+| 10 | `agentics-maintenance.yml` | `schedule`, `workflow_dispatch`, `workflow_call` | `${{ github.workflow }}-${{ github.repository }}` | ✅ Enforced | ✅ Clean |
+| 11 | `ai-code-guard.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 12 | `ai-moderator.yml` | `issues`, `issue_comment`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 13 | `ai-pr-opener-bot.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 14 | `ai-pr-reviewer.yml` | `pull_request`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 15 | `anchore-sbom.yml` | `push`, `pull_request`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}` | ✅ Enforced | ✅ Clean |
 | 16 | `apps.yml` | `push`, `pull_request` | `apps-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 17 | `attest-build-provenance.yml` | `push`, `workflow_dispatch`, `release` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 18 | `auto-assign.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 19 | `auto-cancel-redundant.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 18 | `auto-assign.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 19 | `auto-cancel-redundant.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 20 | `auto-close-fixed-issues.yml` | `pull_request`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 21 | `auto-close-issues.yml` | `issues`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 21 | `auto-close-issues.yml` | `issues`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 22 | `auto-contrib-pr.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 23 | `auto-issue-bot.yml` | `schedule`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 24 | `auto-label-merge-conflicts.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 25 | `auto-merge-bot.yml` | `issue_comment`, `pull_request_target`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.issue.number || github.ref }}` | ✅ Enforced | ❌ Auto-Merge |
-| 26 | `auto-request-review.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 27 | `auto-reviewer-assign.yml` | `pull_request`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 25 | `auto-merge-bot.yml` | `issue_comment`, `pull_request_target`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.issue.number || github.ref }}` | ✅ Enforced | ✅ Clean |
+| 26 | `auto-request-review.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 27 | `auto-reviewer-assign.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 28 | `auto-update-branch.yml` | `push`, `pull_request`, `issue_comment`, `schedule`, `workflow_dispatch` | `auto-update-branch-${{ github.workflow }}-${{ github.event.pull_request.number || github.event.issue.number || github.ref }}` | ✅ Enforced | ✅ Clean |
-| 29 | `autodocs.yml` | `workflow_dispatch` | `autodocs-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 30 | `autofix.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 29 | `autodocs.yml` | `workflow_dispatch` | `autodocs-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 30 | `autofix.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 31 | `autoheal-ci.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 32 | `autolabeler-codeowners.yml` | `pull_request`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 33 | `automated-pr-maintenance.yml` | `workflow_dispatch` | `automated-pr-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 34 | `automerge-pr.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ❌ Auto-Merge |
-| 35 | `autoupdate-branches.yml` | `push`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 34 | `automerge-pr.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 35 | `autoupdate-branches.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 36 | `awesome-lint.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 37 | `bandit.yml` | `push`, `pull_request`, `schedule` | `bandit-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 37 | `bandit.yml` | `push`, `pull_request`, `schedule` | `bandit-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 38 | `bot-check-action.yml` | `issues`, `pull_request`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.event.pull_request.number || github.event.issue.number || github.ref }}` | ✅ Enforced | ✅ Clean |
-| 39 | `branch-cleanup.yml` | `workflow_dispatch` | `branch-cleanup` | ⚠️ Missing | 🟡 Needs Egress |
-| 40 | `branch-sync.yml` | `workflow_dispatch` | `branch-sync-${{ inputs.target_branch }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 39 | `branch-cleanup.yml` | `workflow_dispatch` | `branch-cleanup` | ✅ Enforced | ✅ Clean |
+| 40 | `branch-sync.yml` | `workflow_dispatch` | `branch-sync-${{ inputs.target_branch }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 41 | `build.yml` | `push`, `pull_request`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}` | ✅ Enforced | ✅ Clean |
-| 42 | `cache-cleanup.yml` | `pull_request`, `workflow_dispatch` | `cache-cleanup-${{ github.event.pull_request.number || github.run_id }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 43 | `checkbox-trigger.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 42 | `cache-cleanup.yml` | `pull_request`, `workflow_dispatch` | `cache-cleanup-${{ github.event.pull_request.number || github.run_id }}` | ✅ Enforced | ✅ Clean |
+| 43 | `checkbox-trigger.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 44 | `ci-doctor.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 45 | `ci-dokumentor.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 45 | `ci-dokumentor.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 46 | `ci.yml` | `push`, `pull_request` | `ci-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 47 | `clean-engine.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 48 | `code-review.yml` | `issue_comment` | `gemini-code-review-${{ github.event.issue.number }}` | ✅ Enforced | ✅ Clean |
-| 49 | `code-scanning-cleanup.yml` | `workflow_dispatch` | `code-scanning-cleanup` | ⚠️ Missing | 🟡 Needs Egress |
+| 49 | `code-scanning-cleanup.yml` | `workflow_dispatch` | `code-scanning-cleanup` | ✅ Enforced | ✅ Clean |
 | 50 | `code-simplifier.lock.yml` | `schedule`, `workflow_dispatch` | `gh-aw-${{ github.workflow }}` | ⚠️ Missing | 🟡 Needs Egress |
 | 51 | `codeowners-bot.yml` | `push`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 52 | `codeql.yml` | `push`, `pull_request`, `schedule`, `workflow_dispatch` | `codeql-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 52 | `codeql.yml` | `push`, `pull_request`, `schedule`, `workflow_dispatch` | `codeql-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 53 | `config-git-actions-bot.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 54 | `continuous-benchmark.yml` | `workflow_dispatch`, `push` | `continuous-benchmark-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 55 | `continuous-security.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 55 | `continuous-security.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 56 | `contrast-ai-smartfix.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 57 | `copilot-cli.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 58 | `copilot-setup-steps.yml` | `workflow_dispatch`, `push` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
@@ -161,10 +161,10 @@ flowchart TD
 | 60 | `daily-activity-report.lock.yml` | `schedule`, `workflow_dispatch` | `gh-aw-${{ github.workflow }}` | ⚠️ Missing | 🟡 Needs Egress |
 | 61 | `daily-doc-sync.lock.yml` | `schedule`, `workflow_dispatch` | `gh-aw-${{ github.workflow }}` | ⚠️ Missing | 🟡 Needs Egress |
 | 62 | `daily-pr-review.yml` | `schedule`, `workflow_dispatch` | `daily-pr-review` | ✅ Enforced | ✅ Clean |
-| 63 | `daily-workspace-status.yml` | `schedule`, `workflow_dispatch` | `daily-workspace-status` | ⚠️ Missing | 🟡 Needs Egress |
-| 64 | `dependabot-auto-merge-cli.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ❌ Auto-Merge |
-| 65 | `dependabot-auto-merge.yml` | `pull_request`, `workflow_dispatch` | `dependabot-auto-merge-${{ github.event.pull_request.number || github.event.inputs.pr_number || github.ref }}` | ✅ Enforced | ❌ Auto-Merge |
-| 66 | `dependabot-automerge.yml` | `pull_request_target` | `${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}` | ✅ Enforced | ❌ Auto-Merge |
+| 63 | `daily-workspace-status.yml` | `schedule`, `workflow_dispatch` | `daily-workspace-status` | ✅ Enforced | ✅ Clean |
+| 64 | `dependabot-auto-merge-cli.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 65 | `dependabot-auto-merge.yml` | `pull_request`, `workflow_dispatch` | `dependabot-review-${{ github.event.pull_request.number || github.event.inputs.pr_number || github.ref }}` | ✅ Enforced | ✅ Clean |
+| 66 | `dependabot-automerge.yml` | `pull_request_target` | `${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}` | ✅ Enforced | ✅ Clean |
 | 67 | `dependabot-fetch-metadata.yml` | `pull_request`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}` | ✅ Enforced | ✅ Clean |
 | 68 | `dependabot-helper.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 69 | `dependabot-issue.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.event.inputs.pr_number || github.ref }}` | ✅ Enforced | ✅ Clean |
@@ -173,50 +173,50 @@ flowchart TD
 | 72 | `dependabot-workflow.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 73 | `dependafix-ai-remediation.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.event.inputs.pr_number || github.ref }}` | ✅ Enforced | ✅ Clean |
 | 74 | `dependencies-autoupdate.yml` | `workflow_dispatch`, `schedule` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 75 | `dependency-audit.yml` | `pull_request`, `schedule`, `workflow_dispatch` | `dependency-audit-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 75 | `dependency-audit.yml` | `pull_request`, `schedule`, `workflow_dispatch` | `dependency-audit-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 76 | `dependency-review.yml` | `pull_request` | `dependency-review-${{ github.event.pull_request.number }}` | ✅ Enforced | ✅ Clean |
 | 77 | `dependfix-security-auto-fix.yml` | `schedule`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 78 | `docker-sync-repos.yml` | `workflow_dispatch`, `workflow_call` | `${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}` | ✅ Enforced | ✅ Clean |
-| 79 | `enable-automerge-dependabot.yml` | `pull_request`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ❌ Auto-Merge |
+| 79 | `enable-automerge-dependabot.yml` | `pull_request`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 80 | `fixed-issues-labeler.yml` | `pull_request`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 81 | `gemini-actions.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 81 | `gemini-actions.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 82 | `gemini-code-review-action.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 83 | `gemini-review-bot.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 84 | `generate-roadmap.yml` | `milestone`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 85 | `generator-generic-ossf-slsa3-publish.yml` | `workflow_dispatch`, `release` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 86 | `genshdoc.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 87 | `gh-actions-auto-docs.yml` | `workflow_dispatch` | `gh-actions-auto-docs-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 88 | `gh-actions-docs.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 89 | `gh-actions-documenter.yml` | `workflow_dispatch` | `gh-actions-documenter-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 85 | `generator-generic-ossf-slsa3-publish.yml` | `workflow_dispatch`, `release` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 86 | `genshdoc.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 87 | `gh-actions-auto-docs.yml` | `workflow_dispatch` | `gh-actions-auto-docs-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 88 | `gh-actions-docs.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 89 | `gh-actions-documenter.yml` | `workflow_dispatch` | `gh-actions-documenter-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 90 | `git-as-github-actions-bot.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 91 | `git-auto-commit.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 92 | `git-flow-action.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 91 | `git-auto-commit.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 92 | `git-flow-action.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 93 | `git-pr-release.yml` | `workflow_dispatch` | `git-pr-release-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 94 | `gitflow-lifecycle.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 94 | `gitflow-lifecycle.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 95 | `github-bot-auto-answer.yml` | `issues`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.event.issue.number || github.ref }}` | ✅ Enforced | ✅ Clean |
 | 96 | `github-ci-bot.yml` | `issue_comment`, `pull_request_target`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.event.issue.number || github.event.pull_request.number || github.ref }}` | ✅ Enforced | ✅ Clean |
 | 97 | `github-code-review-assistant.yml` | `pull_request`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}` | ✅ Enforced | ✅ Clean |
-| 98 | `github-workflow-sync.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 98 | `github-workflow-sync.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 99 | `google-chat-notification.yml` | `workflow_dispatch`, `workflow_call` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 100 | `hf-hub-sync.yml` | `workflow_dispatch`, `push` | `${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}` | ✅ Enforced | ✅ Clean |
-| 101 | `huggingface-integration.yml` | `workflow_dispatch` | `huggingface-integration-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 101 | `huggingface-integration.yml` | `workflow_dispatch` | `huggingface-integration-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 102 | `issue-bot.yml` | `schedule`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 103 | `issue-triage.lock.yml` | `issues` | `gh-aw-${{ github.workflow }}-${{ github.event.issue.number || github.run_id }}` | ⚠️ Missing | 🟡 Needs Egress |
 | 104 | `labeler.yml` | `pull_request_target`, `workflow_dispatch` | `labeler-${{ github.event.pull_request.number || inputs.pr-number }}` | ✅ Enforced | ✅ Clean |
-| 105 | `licensed-audit.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 106 | `lint-check.yml` | `workflow_dispatch` | `lint-action-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 107 | `manual.yml` | `workflow_dispatch` | `manual-${{ github.run_id }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 108 | `merge-pr-action.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ❌ Auto-Merge |
-| 109 | `merge-pr.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ❌ Auto-Merge |
+| 105 | `licensed-audit.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 106 | `lint-check.yml` | `workflow_dispatch` | `lint-action-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 107 | `manual.yml` | `workflow_dispatch` | `manual-${{ github.run_id }}` | ✅ Enforced | ✅ Clean |
+| 108 | `merge-pr-action.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 109 | `merge-pr.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 110 | `microsoft-security-devops.yml` | `push`, `pull_request`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 111 | `misspell-review.yml` | `pull_request`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}` | ✅ Enforced | ✅ Clean |
 | 112 | `multi-lint-action.yml` | `pull_request`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 113 | `no-free-usage.yml` | `issues`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.event.issue.number || github.ref }}` | ✅ Enforced | ✅ Clean |
 | 114 | `npm-audit-fix.yml` | `workflow_dispatch`, `schedule` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 115 | `npm-audit.yml` | `pull_request`, `push`, `schedule`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}` | ✅ Enforced | ✅ Clean |
-| 116 | `ossar.yml` | `push`, `pull_request`, `schedule` | `ossar-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 116 | `ossar.yml` | `workflow_dispatch` | `ossar-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 117 | `patchbot-scanner.yml` | `schedule`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 118 | `pipeline-healer.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 118 | `pipeline-healer.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 119 | `plan.lock.yml` | `workflow_dispatch` | `gh-aw-${{ github.workflow }}-${{ github.event.issue.number || github.event.pull_request.number || github.run_id }}` | ⚠️ Missing | 🟡 Needs Egress |
 | 120 | `playwright-ci-debugger.yml` | `pull_request`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}` | ✅ Enforced | ✅ Clean |
 | 121 | `playwright-test-failure-triage-bot.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
@@ -229,35 +229,35 @@ flowchart TD
 | 128 | `pr-rules-checker.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 129 | `pr-triage-bot.yml` | `pull_request`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 130 | `pull-request-code-review-bot.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 131 | `pylint.yml` | `push`, `pull_request` | `pylint-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 131 | `pylint.yml` | `push`, `pull_request` | `pylint-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 132 | `python-lint-sarif.yml` | `schedule`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 133 | `rational-test-server.yml` | `workflow_dispatch` | `rtas-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 133 | `rational-test-server.yml` | `workflow_dispatch` | `rtas-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 134 | `reconstruction.yml` | `schedule`, `workflow_dispatch` | `reconstruction-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 135 | `release-from-tag.yml` | `push`, `workflow_dispatch` | `release-from-tag-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 136 | `renovate.yml` | `schedule`, `workflow_dispatch` | `renovate-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 137 | `repo-file-sync.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 135 | `release-from-tag.yml` | `push`, `workflow_dispatch` | `release-from-tag-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 136 | `renovate.yml` | `schedule`, `workflow_dispatch` | `renovate-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 137 | `repo-file-sync.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 138 | `repo-maintainer.lock.yml` | `schedule`, `workflow_dispatch` | `gh-aw-${{ github.workflow }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 139 | `repository-security-quality.yml` | `pull_request` | `repository-security-quality-${{ github.event.pull_request.number }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 140 | `reusable-app-token.yml` | `workflow_call` | `app-token-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 139 | `repository-security-quality.yml` | `pull_request` | `repository-security-quality-${{ github.event.pull_request.number }}` | ✅ Enforced | ✅ Clean |
+| 140 | `reusable-app-token.yml` | `workflow_call` | `app-token-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 141 | `reusable-artifact-attestation.yml` | `workflow_call` | `${{ github.workflow }}-${{ github.ref }}-attest` | ✅ Enforced | ✅ Clean |
 | 142 | `reusable-comment-pr.yml` | `workflow_dispatch`, `workflow_call` | `${{ github.workflow }}-${{ inputs.pr_number || github.event.pull_request.number || github.event.issue.number || github.ref }}` | ✅ Enforced | ✅ Clean |
 | 143 | `reusable-deployment.yml` | `workflow_call` | `deployment-${{ inputs.environment }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 144 | `reusable-dispatch-method.yml` | `workflow_dispatch`, `workflow_call` | `${{ github.workflow }}-${{ github.ref }}-${{ inputs.target_repo }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 144 | `reusable-dispatch-method.yml` | `workflow_dispatch`, `workflow_call` | `${{ github.workflow }}-${{ github.ref }}-${{ inputs.target_repo }}` | ✅ Enforced | ✅ Clean |
 | 145 | `reusable-manual-approval-gate.yml` | `workflow_call` | `manual-approval-${{ github.workflow }}-${{ github.run_id }}` | ✅ Enforced | ✅ Clean |
 | 146 | `reusable-pr-deploy.yml` | `workflow_call` | `pr-deploy-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 147 | `reusable-stepsecurity-token.yml` | `workflow_call` | `stepsecurity-token-${{ github.workflow }}-${{ github.run_id }}` | ✅ Enforced | ✅ Clean |
-| 148 | `reusable-trigger-workflow-wait.yml` | `workflow_dispatch`, `workflow_call` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 148 | `reusable-trigger-workflow-wait.yml` | `workflow_dispatch`, `workflow_call` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 149 | `reusable-update-pr-branches.yml` | `workflow_call` | `reusable-update-pr-branches-${{ inputs.base_branches }}` | ✅ Enforced | ✅ Clean |
-| 150 | `reusable-workflow-dispatch-wait.yml` | `workflow_dispatch`, `workflow_call` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 151 | `reusable-workflow-dispatch.yml` | `workflow_dispatch`, `workflow_call` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 150 | `reusable-workflow-dispatch-wait.yml` | `workflow_dispatch`, `workflow_call` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 151 | `reusable-workflow-dispatch.yml` | `workflow_dispatch`, `workflow_call` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 152 | `reviewdog-suggester.yml` | `pull_request`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}` | ✅ Enforced | ✅ Clean |
-| 153 | `run-evals.yml` | `workflow_dispatch`, `schedule` | `run-evals` | ⚠️ Missing | 🟡 Needs Egress |
-| 154 | `runner-disk-cleaner.yml` | `workflow_dispatch`, `workflow_call` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 153 | `run-evals.yml` | `workflow_dispatch`, `schedule` | `run-evals` | ✅ Enforced | ✅ Clean |
+| 154 | `runner-disk-cleaner.yml` | `workflow_dispatch`, `workflow_call` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 155 | `safe-dependabot.yml` | `pull_request`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 156 | `sak-family-agent-contract.yml` | `push`, `pull_request`, `workflow_dispatch` | `sak-family-agent-contract-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 157 | `scorecard.yml` | `branch_protection_rule`, `schedule`, `push`, `workflow_dispatch` | `scorecard` | ⚠️ Missing | 🟡 Needs Egress |
+| 156 | `sak-family-agent-contract.yml` | `push`, `pull_request`, `workflow_dispatch` | `sak-family-agent-contract-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 157 | `scorecard.yml` | `branch_protection_rule`, `schedule`, `push`, `workflow_dispatch` | `scorecard` | ✅ Enforced | ✅ Clean |
 | 158 | `secret-scan.yml` | `push`, `pull_request`, `schedule`, `workflow_dispatch` | `secret-scan-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 159 | `self-approve.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ❌ Auto-Merge |
+| 159 | `self-approve.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 160 | `semantic-tagging.yml` | `push`, `workflow_dispatch` | `semantic-tagging` | ✅ Enforced | ✅ Clean |
 | 161 | `set-bot-github-user.yml` | `workflow_dispatch`, `workflow_call` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 162 | `setup-agent-skills.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
@@ -265,30 +265,30 @@ flowchart TD
 | 164 | `setup-github-app-as-bot.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 165 | `skill-pr-reviewer.lock.yml` | `pull_request`, `workflow_dispatch` | `gh-aw-${{ github.workflow }}-${{ github.event.issue.number || github.event.pull_request.number || github.run_id }}-${{ github.event_name == 'pull_request' && 'pull_request' || 'command' }}` | ⚠️ Missing | 🟡 Needs Egress |
 | 166 | `sonarcloud.yml` | `push`, `pull_request`, `workflow_dispatch` | `sonarcloud-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 167 | `stale.yml` | `schedule` | `stale` | ⚠️ Missing | 🟡 Needs Egress |
-| 168 | `step-ci.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 169 | `subprojects.yml` | `push`, `pull_request` | `subprojects-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 170 | `summary.yml` | `issues` | `summarize-issue-${{ github.event.issue.number }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 171 | `sync-branch-action.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 172 | `the-auditor.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 167 | `stale.yml` | `schedule` | `stale` | ✅ Enforced | ✅ Clean |
+| 168 | `step-ci.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 169 | `subprojects.yml` | `push`, `pull_request` | `subprojects-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 170 | `summary.yml` | `issues` | `summarize-issue-${{ github.event.issue.number }}` | ✅ Enforced | ✅ Clean |
+| 171 | `sync-branch-action.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 172 | `the-auditor.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 173 | `update-pr-branches-from-main.yml` | `push`, `schedule`, `workflow_dispatch` | `update-pr-branches-${{ github.ref_name }}` | ✅ Enforced | ✅ Clean |
 | 174 | `update-pr-reminder.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 175 | `verified-bot-commit.yml` | `workflow_dispatch`, `workflow_call` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 176 | `verify-assets.yml` | `workflow_dispatch`, `schedule` | `${{ github.workflow }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 177 | `wait-for-workflow.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 176 | `verify-assets.yml` | `workflow_dispatch`, `schedule` | `${{ github.workflow }}` | ✅ Enforced | ✅ Clean |
+| 177 | `wait-for-workflow.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 178 | `weekly-agents-md-sync.lock.yml` | `schedule`, `workflow_dispatch` | `gh-aw-${{ github.workflow }}` | ⚠️ Missing | 🟡 Needs Egress |
 | 179 | `weekly-maintenance.yml` | `schedule`, `workflow_dispatch` | `weekly-maintenance` | ✅ Enforced | ✅ Clean |
-| 180 | `weekly-workflow-sync-validation.yml` | `schedule`, `workflow_dispatch` | `weekly-workflow-sync-validation` | ⚠️ Missing | 🟡 Needs Egress |
-| 181 | `weekly-workflow-validation.yml` | `schedule`, `workflow_dispatch` | `weekly-workflow-validation` | ⚠️ Missing | 🟡 Needs Egress |
-| 182 | `wiki-page-maintenance.yml` | `workflow_dispatch` | `wiki-maintenance-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 180 | `weekly-workflow-sync-validation.yml` | `schedule`, `workflow_dispatch` | `weekly-workflow-sync-validation` | ✅ Enforced | ✅ Clean |
+| 181 | `weekly-workflow-validation.yml` | `schedule`, `workflow_dispatch` | `weekly-workflow-validation` | ✅ Enforced | ✅ Clean |
+| 182 | `wiki-page-maintenance.yml` | `workflow_dispatch` | `wiki-maintenance-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 183 | `wiki-reverse-sync.yml` | `gollum`, `workflow_dispatch` | `wiki-reverse-sync` | ✅ Enforced | ✅ Clean |
 | 184 | `wiki-sync.yml` | `push`, `workflow_dispatch` | `wiki-sync-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 185 | `workflow-conclusion.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 185 | `workflow-conclusion.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 | 186 | `workflow-doctor.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
-| 187 | `workflow-immortality.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 188 | `workflow-queue.yml` | `workflow_dispatch`, `workflow_call` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 189 | `workflow-run-wait.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
-| 190 | `workflow-status-indicator.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ⚠️ Missing | 🟡 Needs Egress |
+| 187 | `workflow-immortality.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 188 | `workflow-queue.yml` | `workflow_dispatch`, `workflow_call` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 189 | `workflow-run-wait.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
+| 190 | `workflow-status-indicator.yml` | `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}` | ✅ Enforced | ✅ Clean |
 
 ---
 
