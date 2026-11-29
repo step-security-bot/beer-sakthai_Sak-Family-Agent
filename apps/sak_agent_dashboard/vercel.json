@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "installCommand": "npm ci",
+  "installCommand": "npm ci --no-workspaces",
   "buildCommand": "next build",
   "functions": {
     "src/app/api/**/*.ts": {
