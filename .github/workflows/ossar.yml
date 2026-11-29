@@ -12,17 +12,12 @@
 #
 # bandit is deliberately not run in this workflow: CI (ci.yml) already runs
 # bandit scoped to the core package (personas/sakthai), and CodeQL
-# covers Python across the repo.
-name: OSSAR
+# Deprecated: Automated PR and push triggers retired in favor of
+# .github/workflows/microsoft-security-devops.yml (MSDO) to eliminate duplicate SARIF uploads.
+name: OSSAR (Retired)
 
 on:
-  push:
-    branches: [ "main" ]
-  pull_request:
-    # The branches below must be a subset of the branches above
-    branches: [ "main" ]
-  schedule:
-    - cron: '15 6 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read

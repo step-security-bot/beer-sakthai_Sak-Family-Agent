@@ -8,6 +8,11 @@ on:
     branches: ["main"]
   pull_request:
     branches: ["main"]
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
+      - 'assets/**'
+      - '.github/ISSUE_TEMPLATE/**'
 
 permissions:
   contents: read

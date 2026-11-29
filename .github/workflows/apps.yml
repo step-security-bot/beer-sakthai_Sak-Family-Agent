@@ -28,6 +28,8 @@ on:
       # persona-avatar.test.tsx fails when the two sets drift.
       - "docs/images/personas/**"
       - ".github/workflows/apps.yml"
+      - "package*.json"
+      - "tsconfig*.json"
 
 permissions:
   contents: read
