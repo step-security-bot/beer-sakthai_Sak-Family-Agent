@@ -119,7 +119,7 @@ export async function POST(request: Request): Promise<Response> {
         source.kind,
       ),
     );
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Bulk workflow mutation failed:", error);
     return Response.json(
       { ok: false, error: "InternalError", message: "Failed to update workflow runs" },
