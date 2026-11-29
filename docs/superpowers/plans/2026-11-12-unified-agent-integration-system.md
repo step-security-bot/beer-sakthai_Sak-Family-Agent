@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.11+, Pydantic, Pytest, Git CLI, YAML.
 
-**Spec:** [docs/superpowers/specs/2026-11-12-unified-agent-integration-spec.md](file:///home/sak/docs/superpowers/specs/2026-11-12-unified-agent-integration-spec.md)
+**Spec:** [docs/superpowers/specs/2026-11-12-unified-agent-integration-spec.md](../specs/2026-11-12-unified-agent-integration-spec.md)
 
 ## Global Constraints
 

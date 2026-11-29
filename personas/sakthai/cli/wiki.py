@@ -55,6 +55,7 @@ def validate_wikilinks(docs_dir: Path) -> dict[str, Any]:
 
     # Special virtual targets
     special_targets = {"home", "_sidebar", "_footer", "readme"}
+    repo_root = docs_dir.resolve().parent
 
     wikilink_pattern = re.compile(r"\[\[([^\]|]+)(?:\|([^\]]+))?\]\]")
     md_link_pattern = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
@@ -63,14 +64,26 @@ def validate_wikilinks(docs_dir: Path) -> dict[str, Any]:
     referenced_stems: set[str] = set()
     total_links = 0
 
+    def _strip_markdown_code(raw: str) -> str:
+        # Preserve newlines in fenced blocks so line numbers stay accurate
+        def replace_fence(m: re.Match[str]) -> str:
+            return "\n" * m.group(0).count("\n")
+
+        no_fences = re.sub(r"```[\s\S]*?```", replace_fence, raw)
+        return re.sub(r"`[^`\n]+`", "", no_fences)
+
     for doc in markdown_files:
         content = doc.read_text(encoding="utf-8")
         rel_src = doc.relative_to(docs_dir).as_posix()
-        lines = content.splitlines()
+        stripped_content = _strip_markdown_code(content)
+        lines = stripped_content.splitlines()
 
         for line_no, line in enumerate(lines, start=1):
+            # Normalize escaped pipes (used inside markdown table cells)
+            clean_line = line.replace(r"\|", "|")
+
             # Check wikilinks
-            for match in wikilink_pattern.finditer(line):
+            for match in wikilink_pattern.finditer(clean_line):
                 total_links += 1
                 part1 = match.group(1).strip()
                 part2 = match.group(2).strip() if match.group(2) else None
@@ -120,30 +133,49 @@ def validate_wikilinks(docs_dir: Path) -> dict[str, Any]:
                     )
 
             # Check standard relative markdown links
-            for match in md_link_pattern.finditer(line):
+            for match in md_link_pattern.finditer(clean_line):
                 url = match.group(2).strip()
                 if url.startswith(("http://", "https://", "mailto:", "#")):
                     continue
                 url_clean = url.split("#")[0].strip()
                 if not url_clean:
                     continue
+
+                # Strip file:// prefix if targeting local workspace
+                if url_clean.startswith("file://"):
+                    file_path_str = url_clean[len("file://"):]
+                    if Path(file_path_str).exists():
+                        continue
+                    # Check relative if file_path_str contains repo name
+                    if "Sak-Family-Agent/" in file_path_str:
+                        rel_after_repo = file_path_str.split("Sak-Family-Agent/")[-1]
+                        if (repo_root / rel_after_repo).exists():
+                            continue
+
                 # Resolve relative to current doc parent
                 resolved_rel = (doc.parent / url_clean).resolve()
-                if not resolved_rel.exists() and not (doc.parent / f"{url_clean}.md").exists():
-                    # Check relative to docs_dir
-                    alt_rel = (docs_dir / url_clean).resolve()
-                    if not alt_rel.exists() and not (docs_dir / f"{url_clean}.md").exists():
-                        broken_links.append(
-                            {
-                                "source_file": rel_src,
-                                "line": line_no,
-                                "display_text": match.group(1),
-                                "target": url,
-                            }
-                        )
-                else:
+                alt_docs = (docs_dir / url_clean).resolve()
+                alt_repo = (repo_root / url_clean.lstrip("/")).resolve()
+
+                if (
+                    resolved_rel.exists()
+                    or (doc.parent / f"{url_clean}.md").exists()
+                    or alt_docs.exists()
+                    or (docs_dir / f"{url_clean}.md").exists()
+                    or alt_repo.exists()
+                    or (repo_root / f"{url_clean.lstrip('/')}.md").exists()
+                ):
                     target_stem = Path(url_clean).stem.lower()
                     referenced_stems.add(target_stem)
+                else:
+                    broken_links.append(
+                        {
+                            "source_file": rel_src,
+                            "line": line_no,
+                            "display_text": match.group(1),
+                            "target": url,
+                        }
+                    )
 
     orphaned_pages: list[str] = []
     for doc in markdown_files:
