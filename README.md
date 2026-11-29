@@ -502,7 +502,7 @@ docs/                          Architecture, capabilities, operations, marketpla
 .github/workflows/             188 GitHub Actions workflow definitions (8 are compiled gh-aw agentic workflows)
 ```
 
-> **The `library/` directory no longer exists.** It was superseded by `personas/shared/skills/` (the universal shared skill set) and is referenced only by a stale `exclude` entry in the root `pyproject.toml` ruff configuration. See [`docs/adr/ADR-0001-persona-package-duplication.md`](docs/adr/ADR-0001-persona-package-duplication.md) and the improvement plan under [`docs/superpowers/plans/`](docs/superpowers/plans/).
+> **The `library/` directory no longer exists.** It was superseded by `personas/shared/skills/` (the universal shared skill set).
 
 ---
 
