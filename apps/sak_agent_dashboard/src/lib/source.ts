@@ -178,7 +178,7 @@ export async function respond<T>(
     const source = await resolveSource(request);
     const data = await call(source);
     return Response.json(envelope(data, source.kind));
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Dashboard API request failed:", error);
     return Response.json(
       { ok: false, error: "InternalError", message: "Failed to build payload" },

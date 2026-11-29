@@ -207,7 +207,7 @@ export function WorkflowRuns({
         }
       }
       setSelectedIds(new Set());
-    } catch (err) {
+    } catch (err: unknown) {
       setActionError(err instanceof Error ? err.message : "Failed to update status");
     } finally {
       setPendingAction(null);
@@ -235,7 +235,7 @@ export function WorkflowRuns({
         }
       }
       setSelectedIds(new Set());
-    } catch (err) {
+    } catch (err: unknown) {
       setActionError(err instanceof Error ? err.message : "Failed to archive runs");
     } finally {
       setPendingAction(null);
@@ -264,7 +264,7 @@ export function WorkflowRuns({
       }
       setConfirmDeleteOpen(false);
       setSelectedIds(new Set());
-    } catch (err) {
+    } catch (err: unknown) {
       setConfirmDeleteOpen(false);
       setActionError(err instanceof Error ? err.message : "Failed to delete runs");
     } finally {
