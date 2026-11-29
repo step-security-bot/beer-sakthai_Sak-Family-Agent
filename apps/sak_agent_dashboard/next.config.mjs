@@ -2,11 +2,8 @@ import { withBotId } from "botid/next/config";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  output: "standalone",
   reactStrictMode: true,
-
-  // better-sqlite3 is a native addon: bundling it produces an invalid-ELF /
-  // module-not-found failure at runtime. It must stay external.
-  serverExternalPackages: ["better-sqlite3"],
 
   // `X-Powered-By: Next.js` names the framework on every response. It buys
   // nothing and it is the one header in the set that vercel.json cannot remove,

@@ -1,13 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono, Outfit, Space_Mono, Orbitron, IBM_Plex_Mono } from "next/font/google";
-import { SpeedInsights } from "@vercel/speed-insights/next";
-import { Analytics } from "@vercel/analytics/next";
 import { BotIdClient } from "botid/client";
 import MyStatsig from "./my-statsig";
 import "./globals.css";
 import "./cyberpunk.css";
 
 import { THEME_BOOTSTRAP } from "@/lib/theme";
+
+const SpeedInsights = () => null;
+const Analytics = () => null;
 
 const inter = Inter({
   subsets: ["latin"],

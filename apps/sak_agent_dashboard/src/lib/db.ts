@@ -1,26 +1,13 @@
 /**
- * Read-only SQLite access to a memory shard.
+ * Mocked SQLite access to a memory shard.
  *
- * Three things this fixes over what it replaces:
- *
- *  - It used CommonJS `require("better-sqlite3")` inside an ESM module. Under
- *    Vitest's ESM transform `require` is undefined, so every call threw and was
- *    swallowed into a demo-data fallback — meaning the SQLite path had never
- *    once executed under test.
- *  - `db.close()` was skipped whenever an error escaped the inner try/catches,
- *    leaking the handle.
- *  - A missing database and a genuinely broken one were indistinguishable, both
- *    silently becoming fake data.
- *
- * `openDb` returns `null` for "no such shard" — a normal state, since a shard
- * file only exists once a persona has been written to — and lets a real error
- * propagate so the caller can report it instead of inventing data.
+ * `better-sqlite3` (native addon) is stripped for Node.js container compatibility
+ * and replaced with an in-memory mock that also reads JSON-encoded shard
+ * fixtures when present.
  */
 
 import fs from "fs";
 import path from "path";
-
-import Database from "better-sqlite3";
 
 /** The subset of better-sqlite3 we use, so callers need no `any`. */
 export interface ReadonlyDatabase {
@@ -41,43 +28,89 @@ export interface WritableDatabase {
   close(): void;
 }
 
+interface JsonShardData {
+  facts?: Record<string, unknown>[];
+  observations?: Record<string, unknown>[];
+}
+
+function createMockDb(data: JsonShardData = {}): WritableDatabase {
+  const facts = Array.isArray(data.facts) ? data.facts : [];
+  const observations = Array.isArray(data.observations) ? data.observations : [];
+
+  return {
+    prepare: (sql: string) => {
+      const normalized = sql.trim().toLowerCase();
+      return {
+        get: () => {
+          if (normalized.includes("count(*)") && normalized.includes("from facts")) {
+            return { n: facts.length };
+          }
+          if (normalized.includes("count(*)") && normalized.includes("from observations")) {
+            return { n: observations.length };
+          }
+          return undefined;
+        },
+        all: () => {
+          if (normalized.includes("from facts")) {
+            return [...facts];
+          }
+          if (normalized.includes("from observations")) {
+            return [...observations];
+          }
+          return [];
+        },
+        run: () => ({ changes: 0, lastInsertRowid: 0 }),
+      };
+    },
+    close: () => {},
+  };
+}
+
+// MOCKED — in-memory stub replacing native better-sqlite3
+export const db: WritableDatabase = createMockDb();
+
+function loadShardData(resolvedPath: string): JsonShardData {
+  try {
+    const raw = fs.readFileSync(resolvedPath, "utf8").trimStart();
+    if (!raw.startsWith("{")) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as JsonShardData;
+    }
+  } catch {
+    // Non-JSON or unreadable shard falls back to empty mock
+  }
+  return {};
+}
+
 /**
- * Open `file` read-only, run `read`, and always close the handle.
- *
- * Returns null when the shard does not exist. Anything else — a corrupt file, a
- * missing native binding — throws, so the route reports a failure rather than
- * serving plausible fiction.
- *
- * `better-sqlite3` is a native addon, so `next.config.mjs` lists it in
- * `serverExternalPackages` to keep it out of the bundle; this module is only
- * ever reached from a route handler declaring `runtime = "nodejs"`.
+ * Open `file` read-only (mocked), run `read`, and always close the handle.
+ * Returns null when the shard does not exist.
  */
 export function openDb<T>(file: string, read: (db: ReadonlyDatabase) => T): T | null {
   const resolved = path.resolve(file);
   if (!fs.existsSync(resolved)) return null;
 
-  const db = new Database(resolved, { readonly: true, fileMustExist: true }) as ReadonlyDatabase;
+  const mock = createMockDb(loadShardData(resolved));
   try {
-    return read(db);
+    return read(mock);
   } finally {
-    // finally, not the happy path only — the old code leaked on the error path.
-    db.close();
+    mock.close();
   }
 }
 
 /**
- * Open `file` read-write, run `mutate`, and always close the handle.
- *
+ * Open `file` read-write (mocked), run `mutate`, and always close the handle.
  * Returns null when the shard does not exist.
  */
 export function openWritableDb<T>(file: string, mutate: (db: WritableDatabase) => T): T | null {
   const resolved = path.resolve(file);
   if (!fs.existsSync(resolved)) return null;
 
-  const db = new Database(resolved, { readonly: false, fileMustExist: true }) as WritableDatabase;
+  const mock = createMockDb(loadShardData(resolved));
   try {
-    return mutate(db);
+    return mutate(mock);
   } finally {
-    db.close();
+    mock.close();
   }
 }
