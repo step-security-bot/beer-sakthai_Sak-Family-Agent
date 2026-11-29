@@ -204,18 +204,21 @@ In `.gitleaks.toml`, the `[allowlist].paths` entry:
 
 ```diff
 -  '''README\.md$''',
-+  '''(^|/)README\.md$''',
++  '''^README\.md$''',
 ```
 
 Add an adjacent comment:
 
 ```toml
-  # Anchored to a path segment so a vendored path ending in README.md
-  # (e.g. a nested third-party README) cannot silence an unrelated finding.
+  # Anchored to the repository root. The original pattern silenced any
+  # path ending in README.md (e.g. ``secrets/leaked-README.md``).
+  # Intermediate ``(^|/)README\.md$`` would still have allowlisted every
+  # nested README (e.g. ``vendor/README.md``), which is not the intent
+  # either -- a nested README.md with a real secret should fail the scan.
 ```
 
-Note: the current comment above `tests/` already models this pattern
-("Anchored to a real ``tests/`` path segment").
+Codex review flagged the intermediate pattern during design review
+(P2, 2026-11-29). `^` anchoring to the repo root is the correct fix.
 
 #### 4. `SECURITY-INSIGHTS.yml` refresh
 
@@ -321,16 +324,31 @@ New job in `repository-security-quality.yml` (alongside `security`):
         with:
           persist-credentials: false
       - name: Check for case-only path collisions
+        # ``git ls-files -z`` emits NUL-delimited paths so entries with spaces
+        # (or any other shell-significant character) survive the scan intact.
+        # An earlier awk pipeline split on whitespace and would have missed a
+        # collision when the path contained spaces (Codex P2, 2026-11-29).
         run: |
           set -euo pipefail
-          dupes=$(git ls-files | awk '{print tolower($0), $0}' | sort | awk '
-            {
-              if ($1 == prev_lower && $2 != prev_orig) {
-                print prev_orig; print $2
-              }
-              prev_lower = $1; prev_orig = $2
-            }
-          ' | sort -u)
+          dupes=$(git ls-files -z | python3 - <<'PY'
+          import sys
+          seen = {}
+          dupes = set()
+          for path in sys.stdin.buffer.read().split(b"\0"):
+              if not path:
+                  continue
+              p = path.decode("utf-8")
+              lower = p.lower()
+              prior = seen.get(lower)
+              if prior is None:
+                  seen[lower] = p
+              elif prior != p:
+                  dupes.add(prior)
+                  dupes.add(p)
+          for p in sorted(dupes):
+              print(p)
+          PY
+          )
           if [ -n "$dupes" ]; then
             echo "::error::Case-insensitive path collision(s) detected (would clash on case-insensitive filesystems):"
             printf '%s\n' "$dupes"
@@ -356,9 +374,11 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: mutation-${{ github.ref }}
-  cancel-in-progress: false  # never cancel — mutmut results are the deliverable
+# No `concurrency` block on purpose. Codex (P2, 2026-11-29) pointed out that
+# ``cancel-in-progress: false`` still lets GitHub's single-pending-queue
+# cancel a pending run when a newer one arrives, dropping a dispatch's
+# results. workflow_dispatch + a weekly cron are unlikely to collide; if two
+# runs ever queue, let both complete and compare the artifacts.
 
 jobs:
   mutation:
@@ -394,7 +414,15 @@ jobs:
       - name: Run mutation testing
         # make mutation already appends `|| true` to the mutmut run; survivors
         # are a signal, not a build-failure. The report upload is the artifact.
-        run: make mutation | tee mutmut-report.txt
+        #
+        # ``shell: bash`` + ``set -o pipefail`` ensure that a nonzero exit from
+        # ``make`` propagates past ``tee``; the default GitHub Actions shell
+        # runs without pipefail and would report tee's success instead
+        # (Codex P2, 2026-11-29).
+        shell: bash
+        run: |
+          set -euo pipefail
+          make mutation | tee mutmut-report.txt
       - name: Upload mutmut results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -534,10 +562,20 @@ Starts minimal. `terminology` catches common capitalization mistakes
           .github/docs-lint/node_modules/.bin/markdownlint-cli2 \
             "**/*.md" "#node_modules" "#build" "#.venv" "#.github/docs-lint"
       - name: Run textlint
+        # Run from inside .github/docs-lint/ so textlint resolves rule
+        # packages (e.g. textlint-rule-terminology) from the local
+        # node_modules via Node's standard module-resolution. The earlier
+        # spec used ``--rulesdir``, which loads custom rule FILES, not
+        # installed rule PACKAGES — the ``terminology`` rule would then
+        # fail to resolve and the step would error before linting a
+        # single file (Codex P2, 2026-11-29). Passing ``-c`` with a path
+        # relative to the working directory keeps the config at the repo
+        # root while globs expand from the working directory.
+        working-directory: .github/docs-lint
         run: |
-          .github/docs-lint/node_modules/.bin/textlint \
-            --rulesdir .github/docs-lint/node_modules \
-            'docs/**/*.md' 'README.md'
+          ./node_modules/.bin/textlint \
+            -c ../../.textlintrc \
+            '../../docs/**/*.md' '../../README.md'
 ```
 
 **Tightening plan**: once first-run findings are resolved in a follow-up
