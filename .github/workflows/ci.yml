@@ -58,6 +58,9 @@ jobs:
         # the linting, typing, security, and test tools used below.
         run: uv sync --locked --all-extras --dev
 
+      - name: Verify README metrics snapshot is current
+        run: uv run --locked python scripts/gen_readme_metrics.py --check
+
       - name: Run linters
         run: |
           uv run --locked ruff check personas/sakthai tests

@@ -1,5 +1,5 @@
 .PHONY: help compose-personas sync-personas export-agent-repos export-agent-repo test lint mutation \
-	dashboard-dev dashboard-test contract-types system-snapshot
+	dashboard-dev dashboard-test contract-types system-snapshot readme-metrics
 
 help:
 	@echo "SakThai Agent v2 - Workspace Operations"
@@ -14,6 +14,7 @@ help:
 	@echo "  make mutation        - Run mutmut on the core seam modules (slow, local-only)"
 	@echo "  make contract-types  - Regenerate the dashboard TypeScript types from web/contracts.py"
 	@echo "  make system-snapshot - Regenerate the dashboard System view's repo snapshot"
+	@echo "  make readme-metrics  - Regenerate docs/metrics-snapshot.json from tree"
 	@echo "  make dashboard-test  - Lint, build, typecheck and test apps/sak_agent_dashboard"
 	@echo "  make dashboard-dev   - Run the web API (:3001) and the dashboard (:3000) together"
 
@@ -83,6 +84,9 @@ contract-types:
 # land constantly, and the view prints the commit it describes.
 system-snapshot:
 	@uv run --frozen python scripts/gen_system_snapshot.py
+
+readme-metrics:
+	@uv run --frozen python scripts/gen_readme_metrics.py
 
 # The same sequence .github/workflows/apps.yml runs. Build precedes typecheck
 # because next-env.d.ts imports ./.next/types/*.d.ts, which only exists after

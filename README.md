@@ -37,6 +37,11 @@
   <a href="LICENSE"><img alt="License: custom IP license" src="https://img.shields.io/badge/license-custom%20IP%20license-4B5563"></a>
 </p>
 
+> **Metrics in this README are generated.** The persona, skill, test-file, and workflow
+> counts below come from [`docs/metrics-snapshot.json`](docs/metrics-snapshot.json),
+> produced by `scripts/gen_readme_metrics.py`. Refresh them with
+> `uv run python scripts/gen_readme_metrics.py`; CI fails when the snapshot is stale.
+
 | Subsystem | Scope / Target | Live Status | Architectural Invariant |
 | :--- | :--- | :---: | :--- |
 | **Core Loop** | Local-first tool loop (`agent/loop.py`) | `🟢 ACTIVE` | Provider-agnostic retries, preflight & streaming |
@@ -518,6 +523,8 @@ make lint                                      # run Ruff linter & formatter che
 uv run mypy personas/sakthai                   # run strict type checker
 uv run bandit -c pyproject.toml -r personas/sakthai  # run security vulnerability scanner
 uv run pytest tests/test_persona_structure_parity.py tests/test_repo_hygiene.py
+uv run python scripts/gen_readme_metrics.py            # refresh docs/metrics-snapshot.json
+uv run python scripts/gen_readme_metrics.py --check    # fail if the snapshot is stale
 ```
 
 Additional repository tooling:
