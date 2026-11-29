@@ -715,7 +715,7 @@ async function snapshot(opts: Opts): Promise<void> {
 
                 iframe.parentNode!.replaceChild(wrapper, iframe);
               }
-            } catch (e) {
+            } catch {
               // Ignore cross-origin iframes; the Puppeteer frame loop will process them
             }
           }
@@ -755,7 +755,7 @@ async function snapshot(opts: Opts): Promise<void> {
                 try {
                   const abs = new URL(val, base).href;
                   el.setAttribute(attr, abs);
-                } catch (e) { }
+                } catch { }
               }
             };
             document.querySelectorAll('img[src]').forEach(img => resolveAttr(img, 'src'));
@@ -949,7 +949,7 @@ async function snapshot(opts: Opts): Promise<void> {
             if (canvas.id) img.id = canvas.id;
             canvas.replaceWith(img);
             count++;
-          } catch (e) {
+          } catch {
             // Tainted canvas or security error
           }
         });
@@ -985,7 +985,7 @@ async function snapshot(opts: Opts): Promise<void> {
               extractedNodes.add(sheet.ownerNode);
             }
           }
-        } catch (e) {
+        } catch {
           // Ignore cross-origin stylesheet security errors
         }
       }

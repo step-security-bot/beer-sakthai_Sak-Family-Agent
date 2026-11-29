@@ -1,0 +1,17 @@
+{
+  "dashboard_suites": 27,
+  "package_version": "2.0.0",
+  "per_persona_skills": {
+    "sakjules": 48,
+    "sakking": 64,
+    "saksee": 98,
+    "saksit": 50,
+    "saktan": 26,
+    "sakthai": 174
+  },
+  "personas": 6,
+  "pytest_files": 258,
+  "shared_skills": 19,
+  "skills": 460,
+  "workflows": 190
+}

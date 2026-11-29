@@ -73,7 +73,7 @@ def fetch_readme(repo_id, token):
     try:
         with urllib.request.urlopen(req, timeout=15) as r:
             return r.read().decode()
-    except Exception as e:
+    except Exception:
         return None
 
 

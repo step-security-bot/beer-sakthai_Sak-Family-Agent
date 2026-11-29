@@ -91,4 +91,4 @@ if(t==="light"||t==="dark"||t==="cyberpunk"){d.setAttribute("data-theme",t)}
 var n=localStorage.getItem(${JSON.stringify(DENSITY_STORAGE_KEY)});
 d.setAttribute("data-density",n==="compact"?"compact":"comfortable");
 if(localStorage.getItem(${JSON.stringify(PRESENTATION_STORAGE_KEY)})==="on"){d.setAttribute("data-presentation","on")}
-}catch(e){}})();`;
+}catch{}})();`;

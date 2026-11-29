@@ -92,7 +92,7 @@ fail_under = 96
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-exclude = ["library", "scripts", "personas/*/skills", "personas/*/evolution", "personas/*/tests"]
+exclude = ["scripts", "personas/*/skills", "personas/*/evolution", "personas/*/tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM"]

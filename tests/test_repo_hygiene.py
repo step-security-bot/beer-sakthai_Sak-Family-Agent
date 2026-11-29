@@ -51,5 +51,17 @@ class TestRepoHygiene(unittest.TestCase):
         self.assertIn("--cov-fail-under=96", text)
 
 
+def test_no_root_scratch_artifacts() -> None:
+    """No PR bodies or scratch text files at the repository root.
+
+    ``pr_description.txt`` (2,353 bytes) was a leftover PR body committed at the
+    root. Anything matching these patterns is scratch, not source.
+    """
+    forbidden = ("pr_description.txt", "*.tmp", "*.bak", "scratch*.md")
+    for pattern in forbidden:
+        matches = REPO_ROOT.glob(pattern)
+        assert not list(matches), f"scratch artifact at repository root: {pattern}"
+
+
 if __name__ == "__main__":
     unittest.main()

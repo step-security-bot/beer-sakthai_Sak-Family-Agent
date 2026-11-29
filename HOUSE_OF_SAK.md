@@ -20,7 +20,7 @@ It wasn't born from a business plan. It was born from isolation, pain, and the w
 
 ## The Agent Family
 
-Five personas remain on disk today (SakTan's persona directory was removed) — all sharing one long-term memory brain, but maintaining separate live sessions. Each agent has its own personality, skill set, and charge cycle — but they share one home, one memory, and one mission: to grow together.
+Six personas remain on disk today — SakThai, SakSee, SakJules, SakKing, SakSit, and SakTan — all sharing one long-term memory brain, but maintaining separate live sessions. Each agent has its own personality, skill set, and charge cycle — but they share one home, one memory, and one mission: to grow together.
 
 See [docs/SOUL.md](./docs/SOUL.md) for the full team roster (handles, roles, models, skill counts, status).
 
@@ -58,7 +58,9 @@ Every component in this family shares one identity and one mission: to be a comp
 
 ## License
 
-Models in the House of Sak are licensed under **Apache 2.0** (text gen) or **MIT** (TTS, datasets, Spaces). The Sak-Family-Agent repository itself is **All Rights Reserved**.
+Models in the House of Sak are licensed under **Apache 2.0** (text gen) or **MIT** (TTS, datasets, Spaces).
+
+- **Repository license:** The Sak-Family-Agent repository itself is distributed under the [House of Sak Intellectual Property License](./LICENSE) — source-available, no redistribution.
 
 ---
 

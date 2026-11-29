@@ -1,6 +1,6 @@
 # ADR-0001: Managing the six-persona package code duplication
 
-**Status:** Proposed
+**Status:** Accepted (Option B shipped 2026-11-23; Option C remains open)
 **Date:** 2026-11-22
 **Deciders:** SakThai (lead) · repo maintainer (Beer)
 
@@ -23,10 +23,12 @@ installed and run; the five copies are never imported.
 - All five copies are **byte-identical in code** to canonical (`diff -rq … -x
   skills -x config -x '*.md' -x evolution`). The only non-match is a binary
   `reports/phase1_validation_report.pdf` in sakjules — not source.
-- **Content parity is CI-enforced for only three files:**
-  `agent/guardrails.py` (`test_persona_guardrails_parity.py`), `web/server.py`
-  (`test_persona_web_server_parity.py`), and `agent/eval.py`
-  (`test_persona_eval_parity.py`).
+- **Content parity is now CI-enforced for the whole package surface.**
+  `tests/test_persona_package_parity.py` walks the entire canonical package tree
+  and asserts byte-identity for every `.py` in each of the five copies, so a new
+  module or subpackage is covered automatically. The three narrower
+  content-pinned tests (`test_persona_guardrails_parity.py`,
+  `test_persona_web_server_parity.py`, `test_persona_eval_parity.py`) remain.
 - `test_persona_structure_parity.py` checks that every persona has the **same
   set** of top-level items, and `test_skills_organization_parity.py` covers
   skill layout — but **no test compares the content of the other ~181 `.py`
@@ -65,6 +67,17 @@ Rationale: Option B is cheap, reversible, and stops the bleeding this week;
 Option C removes the duplication at the root and reuses machinery the repo
 already trusts for skills. Doing B first de-risks C by guaranteeing the copies
 are identical at the moment we switch to generating them.
+
+### Decision update (2026-11-23)
+
+Option B is **shipped**: `tests/test_persona_package_parity.py` closes the
+silent-drift gap that this ADR originally identified, so the "immediate" half of
+the two-step path is complete and no further work is needed there.
+
+The remaining decision is **Option C only** — migrating the package code onto
+the overlay/compose model that `scripts/compose_persona.py` already provides for
+skills. See Task 10 of the repository improvement plan
+(`docs/superpowers/plans/2026-11-23-repo-improvement-plan.md`).
 
 ## Options Considered
 
