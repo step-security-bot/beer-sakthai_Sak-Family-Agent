@@ -59,6 +59,7 @@
 
 ### 6. 🛡️ Security, CI/CD & Governance
 - [[Security Policy|SECURITY]]
+- [[CI/CD Analytics & Fleet Optimization|ci-cd-analytics]]
 - [[Dependency Security Guide|manage-your-dependency-security]]
 - [[Security Hardening Specs|security-hardening]]
 - [[StepSecurity Integration|stepsecurity-integration]]

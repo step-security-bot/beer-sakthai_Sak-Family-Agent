@@ -1,8 +1,7 @@
-name: Auto Reviewer Assign
+# Reconciled: Automated PR review requests are handled by .github/workflows/add-reviewers.yml.
+name: Auto Reviewer Assign (Manual)
 
 on:
-  pull_request:
-    types: [opened, ready_for_review]
   workflow_dispatch:
 
 permissions:
