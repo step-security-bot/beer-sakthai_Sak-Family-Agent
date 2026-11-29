@@ -1,7 +1,7 @@
-# Dependabot Auto-Merge Workflow
-# Automatically evaluates, approves, and auto-merges eligible Dependabot PRs
+# Dependabot Review & Verification Workflow
+# Automatically evaluates eligible Dependabot PRs and tags them 'ready-for-beer' for manual review.
 
-name: Dependabot Auto-Merge
+name: Dependabot Review & Verification
 
 on:
   pull_request:
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       pr_number:
-        description: 'Pull request number to evaluate and auto-merge'
+        description: 'Pull request number to evaluate'
         required: false
         type: string
       target:
@@ -27,17 +27,17 @@ permissions:
   contents: read
 
 concurrency:
-  group: dependabot-auto-merge-${{ github.event.pull_request.number || github.event.inputs.pr_number || github.ref }}
+  group: dependabot-review-${{ github.event.pull_request.number || github.event.inputs.pr_number || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  dependabot-merge:
-    name: Dependabot Auto-Merge
+  dependabot-review:
+    name: Dependabot Review
     runs-on: ubuntu-latest
     if: github.repository == (github.event.pull_request.head.repo.full_name || github.repository) || github.event_name == 'workflow_dispatch'
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: read
       pull-requests: write
 
     steps:
@@ -54,13 +54,13 @@ jobs:
             echo "is_dependabot=true" >> "$GITHUB_OUTPUT"
           else
             echo "is_dependabot=false" >> "$GITHUB_OUTPUT"
-            echo "PR authored by $PR_AUTHOR; Dependabot fastify merge bypassed."
+            echo "PR authored by $PR_AUTHOR; Dependabot review bypassed."
           fi
-      - name: Auto-Merge Dependabot PR
+      - name: Tag Dependabot PR as Ready for Beer Review
         if: steps.check.outputs.is_dependabot == 'true'
-        uses: fastify/github-action-merge-dependabot@73ec4cbb5e56df5591eae286972d5b2201ffe90f # v3.15.0
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          target: ${{ inputs.target || 'any' }}
-          pr-number: ${{ inputs.pr_number || '' }}
-          merge-method: squash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.inputs.pr_number }}
+        run: |
+          echo "Automated merging is disabled per repository policy. Tagging PR #$PR_NUMBER for Beer's review."
+          gh pr edit "$PR_NUMBER" --add-label "ready-for-beer" || true

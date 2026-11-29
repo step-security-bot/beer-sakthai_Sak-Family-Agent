@@ -1,4 +1,4 @@
-name: Auto Merge Bot
+name: Pull Request Review Verifier
 
 on:
   # zizmor: ignore[dangerous-triggers]
@@ -13,16 +13,16 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.issue.number || github.ref }}
-  # A newer PR synchronize/comment event supersedes an older merge attempt.
+  # A newer PR synchronize/comment event supersedes an older check.
   cancel-in-progress: true
 
 jobs:
-  merge:
-    name: Auto Merge Bot
+  verify:
+    name: PR Review Verifier
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: read
       pull-requests: write
     steps:
       - name: Harden Runner
@@ -34,9 +34,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Run Auto Merge Bot
+      - name: Verify PR Status for Beer Review
         if: github.event.pull_request != null || github.event.issue.pull_request != null
-        uses: casassg/auto-merge-bot@5d2a038b1b9ac48a0ac698519001d3e6cd299747 # v0.3.6
-        continue-on-error: true
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+        run: |
+          echo "Automated merging is disabled per repository rules. Verifying PR #$PR_NUMBER for Beer's review."
+          gh pr edit "$PR_NUMBER" --add-label "ready-for-beer" || true

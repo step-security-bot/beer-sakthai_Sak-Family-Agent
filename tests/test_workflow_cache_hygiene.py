@@ -534,3 +534,20 @@ def test_wiki_bidirectional_sync_workflows() -> None:
     assert job_data.get("timeout-minutes") == 15
     assert job_data.get("permissions") == {"contents": "write", "pull-requests": "write"}
     assert "concurrency" in reverse_data
+
+
+def test_no_auto_merge_actions() -> None:
+    """Validate that repository enforces strict Beer manual merge policy with 0 auto-merge actions."""
+    from sakthai.ci.audit import AUTO_MERGE_ACTIONS
+
+    violations: list[str] = []
+    for wf in sorted(WORKFLOWS_DIR.glob("*.yml")) + sorted(WORKFLOWS_DIR.glob("*.yaml")):
+        content = wf.read_text(encoding="utf-8")
+        if "gh pr merge" in content:
+            violations.append(f"{wf.name}: contains 'gh pr merge'")
+        for action in AUTO_MERGE_ACTIONS:
+            if action in content:
+                violations.append(f"{wf.name}: uses auto-merge action '{action}'")
+
+    assert not violations, f"Auto-merge violations detected (Beer manual merge required):\n" + "\n".join(violations)
+
