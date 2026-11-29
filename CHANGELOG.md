@@ -10,11 +10,29 @@ carried forward here.
 
 ## [Unreleased]
 
-> This changelog has lagged the repository. The entries below cover the early
-> v2 rewrite; the bulk of what landed since — the six-persona layout, per-persona
-> memory sharding, the guardrails hardening rounds, the dashboard web API — is
-> recorded in `PLAN.md`'s status table and the dated audits under `docs/`
-> rather than here.
+> This changelog covers the early v2 rewrite. The work that landed since — the
+> six-persona layout, per-persona memory sharding, the guardrails hardening
+> rounds, and the dashboard web API — is summarised in the `Unreleased` section
+> below and recorded in `PLAN.md`'s status table and the dated audits under
+> `docs/`.
+
+### Unreleased (since 2.0.0)
+
+- **Six-persona layout.** `personas/` now carries SakThai, SakSee, SakJules,
+  SakKing, SakSit, and SakTan, each with its own `SOUL.md`, skills overlay,
+  `config/`, and `evolution/` directory. The installable package is
+  `personas/sakthai/`, mapped by the root `pyproject.toml` `[tool.setuptools]`
+  `package-dir`.
+- **Per-persona memory sharding.** Each persona persists to
+  `~/.sakthai/<persona>/memory.db`; `sakthai memory family` reads across all six.
+- **Guardrails hardening.** Concentric `GuardrailPolicy` enforcement on the agent
+  loop, the MCP server, and the Runtime Gateway, with `DataLossGuardrail` HMAC
+  approval tokens and path jailing on file reads.
+- **Dashboard web API.** `/api/personas`, `/api/metrics`, `/api/sessions`,
+  `/api/memory`, `/api/audit`, `/api/workflows`, shaped by `web/contracts.py` and
+  consumed by the Next.js 16 dashboard.
+- **Runtime Gateway.** An OpenAI-compatible `/v1` surface (`sakthai.gateway`)
+  with SSE streaming, per-persona routing, and constant-time bearer auth.
 
 ### Changed
 - License posture is now **all rights reserved** (© 2026 beer-sakthai). The MIT

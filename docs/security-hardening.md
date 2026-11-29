@@ -455,7 +455,7 @@ every command it ran inherited it, alongside an allow-list that included
     `--mount src=/etc,dst=/x` passes.
 
   M3, M5 and M6 were first reported in
-  [`test-coverage-audit-2026-09-01.md`](./test-coverage-audit-2026-09-01.md)
+  [`test-coverage-audit-2026-09-01.md`](./audits/test-coverage-audit-2026-09-01.md)
   and were still alive. Every Telegram test sent its message as the one
   allowlisted user. The only wrong-token test differed from the real token in
   its first character.

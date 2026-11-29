@@ -24,7 +24,7 @@ never duplicate content across files.
 | **Helper scripts** | [`scripts/`](./scripts/) |
 | **Tests** | [`tests/`](./tests/) |
 | **Web dashboard** | [`apps/sak_agent_dashboard/`](./apps/sak_agent_dashboard/) — Next.js frontend; HTTP API in [`personas/sakthai/sakthai/web/`](./personas/sakthai/sakthai/web/) |
-| **Assets / images** | `assets/` — on disk but untracked; see [`docs/repo-audit-2026-08-08.md`](./docs/repo-audit-2026-08-08.md) |
+| **Assets / images** | `assets/` — on disk but untracked; see [`docs/audits/repo-audit-2026-08-08.md`](./docs/audits/repo-audit-2026-08-08.md) |
 
 ---
 
