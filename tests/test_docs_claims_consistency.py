@@ -67,3 +67,12 @@ class TestDocsClaimsConsistency(unittest.TestCase):
                 text,
                 f"ONBOARDING.md still contains the placeholder {token!r}",
             )
+
+    def test_adr_0001_status_is_accepted(self) -> None:
+        path = REPO_ROOT / "docs" / "adr" / "ADR-0001-persona-package-duplication.md"
+        text = path.read_text(encoding="utf-8")
+        self.assertRegex(
+            text,
+            r"\*\*Status:\*\*\s*Accepted",
+            "ADR-0001 still records a stale Status; the decision has been made",
+        )
