@@ -104,7 +104,7 @@ def create_app(config: GatewayConfig | None = None) -> FastAPI:
                         },
                     }
                 )
-            except Exception as err:
+            except Exception:
                 logger.exception("Error executing tool '%s'", tool_name)
                 return JSONResponse(
                     content={
