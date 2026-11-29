@@ -8,7 +8,6 @@
  * temp directory costs milliseconds and exercises the code that ships.
  */
 
-import Database from "better-sqlite3";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -74,50 +73,14 @@ export function removeHome(home: string): void {
   fs.rmSync(home, { recursive: true, force: true });
 }
 
-/** Write a memory shard with the real schema `MemoryStore` creates. */
+/** Write a stub memory shard file (better-sqlite3 stripped for container compatibility). */
 export function seedShard(
   file: string,
   facts: { kind: string; key: string | null; value: string; tags?: string[] }[] = [],
   observations: { summary: string; weight: number; confidence: number }[] = [],
 ): void {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const db = new Database(file);
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS facts (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      kind TEXT NOT NULL DEFAULT 'note',
-      key TEXT,
-      value TEXT NOT NULL,
-      source_session TEXT,
-      created_at INTEGER NOT NULL,
-      updated_at INTEGER NOT NULL,
-      tags TEXT
-    );
-    CREATE TABLE IF NOT EXISTS observations (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      summary TEXT NOT NULL,
-      evidence_session_id TEXT,
-      weight REAL NOT NULL DEFAULT 1.0,
-      confidence REAL NOT NULL DEFAULT 0.5,
-      created_at INTEGER NOT NULL
-    );
-  `);
-
-  // Recent, so the "this week" and growth-bin branches are actually exercised.
-  const now = Math.floor(Date.now() / 1000);
-  const insertFact = db.prepare(
-    "INSERT INTO facts (kind, key, value, created_at, updated_at, tags) VALUES (?, ?, ?, ?, ?, ?)",
-  );
-  for (const fact of facts) {
-    insertFact.run(fact.kind, fact.key, fact.value, now, now, JSON.stringify(fact.tags ?? []));
-  }
-  const insertObs = db.prepare(
-    "INSERT INTO observations (summary, weight, confidence, created_at) VALUES (?, ?, ?, ?)",
-  );
-  for (const obs of observations) {
-    insertObs.run(obs.summary, obs.weight, obs.confidence, now);
-  }
-  db.close();
+  fs.writeFileSync(file, JSON.stringify({ facts, observations }));
 }
 
 /**

@@ -1,0 +1,14 @@
+{
+  "name": "sak-family-agent",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=apps/sak_agent_dashboard",
+    "build": "npm run build --workspace=apps/sak_agent_dashboard",
+    "start": "npm run start --workspace=apps/sak_agent_dashboard",
+    "lint": "npm run lint --workspace=apps/sak_agent_dashboard",
+    "test": "npm run test --workspace=apps/sak_agent_dashboard"
+  }
+}
