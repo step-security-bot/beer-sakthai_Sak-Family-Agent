@@ -143,7 +143,7 @@ def validate_wikilinks(docs_dir: Path) -> dict[str, Any]:
 
                 # Strip file:// prefix if targeting local workspace
                 if url_clean.startswith("file://"):
-                    file_path_str = url_clean[len("file://"):]
+                    file_path_str = url_clean[len("file://") :]
                     if Path(file_path_str).exists():
                         continue
                     # Check relative if file_path_str contains repo name

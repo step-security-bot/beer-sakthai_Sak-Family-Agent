@@ -8,7 +8,11 @@ from pathlib import Path
 
 # Path resolution per repository guidelines:
 REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT / "personas" / "sakthai"))
+if "sakthai" not in sys.modules:
+    try:
+        import sakthai  # noqa: F401
+    except ImportError:
+        sys.path.insert(0, str(REPO_ROOT / "personas" / "sakthai"))
 
 from sakthai.cli.wiki import (  # noqa: E402
     generate_sidebar,
