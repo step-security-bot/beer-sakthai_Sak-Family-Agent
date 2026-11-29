@@ -80,7 +80,28 @@ export function seedShard(
   observations: { summary: string; weight: number; confidence: number }[] = [],
 ): void {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ facts, observations }));
+  const now = Math.floor(Date.now() / 1000);
+  fs.writeFileSync(
+    file,
+    JSON.stringify({
+      facts: facts.map((fact, index) => ({
+        id: index + 1,
+        kind: fact.kind,
+        key: fact.key,
+        value: fact.value,
+        created_at: now,
+        updated_at: now,
+        tags: JSON.stringify(fact.tags ?? []),
+      })),
+      observations: observations.map((obs, index) => ({
+        id: index + 1,
+        summary: obs.summary,
+        weight: obs.weight,
+        confidence: obs.confidence,
+        created_at: now,
+      })),
+    }),
+  );
 }
 
 /**

@@ -7,6 +7,8 @@
  * Here an import failure is a test failure, which is the point.
  */
 
+import fs from "node:fs";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { GET as agentsGET } from "@/app/api/agents/route";
@@ -15,8 +17,9 @@ import { GET as auditGET } from "@/app/api/audit/route";
 import { GET as memoryGET } from "@/app/api/memory/route";
 import { GET as metricsGET } from "@/app/api/metrics/route";
 import { GET as sessionsGET } from "@/app/api/sessions/route";
-import { GET as workflowsGET } from "@/app/api/workflows/route";
+import { GET as workflowsGET, POST as workflowsPOST } from "@/app/api/workflows/route";
 import type { ApiEnvelope } from "@/lib/contracts.generated";
+import { resetDemoWorkflows } from "@/lib/demo";
 import { clearSessionCache } from "@/lib/sources/local";
 import { makeHome, removeHome, seedHome, NOW } from "./fixtures";
 
@@ -161,6 +164,124 @@ describe("/api/workflows", () => {
   it("returns null for an unknown run", async () => {
     const body = await call<unknown>(workflowsGET, "http://x/api/workflows?id=nope");
     expect(body.data).toBeNull();
+  });
+
+  it("bulk-updates status and archives runs in local mode", async () => {
+    const updateRes = await workflowsPOST(
+      new Request("http://x/api/workflows", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update_status",
+          run_ids: ["run-1"],
+          status: "failed",
+        }),
+      }),
+    );
+    expect(updateRes.status).toBe(200);
+    const updateBody = (await updateRes.json()) as ApiEnvelope<{
+      updated: string[];
+      runs: { run_id: string; status: string }[];
+    }>;
+    expect(updateBody.data.updated).toEqual(["run-1"]);
+    expect(updateBody.data.runs[0].status).toBe("failed");
+
+    const archiveRes = await workflowsPOST(
+      new Request("http://x/api/workflows", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "archive",
+          run_ids: ["run-1"],
+        }),
+      }),
+    );
+    expect(archiveRes.status).toBe(200);
+    const archiveBody = (await archiveRes.json()) as ApiEnvelope<{
+      archived: string[];
+      runs: { run_id: string }[];
+    }>;
+    expect(archiveBody.data.archived).toEqual(["run-1"]);
+    expect(archiveBody.data.runs).toHaveLength(0);
+  });
+
+  it("bulk-updates and archives runs in demo mode", async () => {
+    resetDemoWorkflows();
+    try {
+      const res = await workflowsPOST(
+        new Request("http://x/api/workflows?demo=1", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "update_status",
+            run_ids: ["demo-run-1", "demo-run-2"],
+            status: "skipped",
+          }),
+        }),
+      );
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as ApiEnvelope<{
+        updated: string[];
+        runs: { run_id: string; status: string }[];
+      }>;
+      expect(body.data.updated).toEqual(["demo-run-1", "demo-run-2"]);
+      expect(body.data.runs.find((r) => r.run_id === "demo-run-1")?.status).toBe("skipped");
+
+      const deleteRes = await workflowsPOST(
+        new Request("http://x/api/workflows?demo=1", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "delete",
+            run_ids: ["demo-run-1"],
+          }),
+        }),
+      );
+      expect(deleteRes.status).toBe(200);
+      const deleteBody = (await deleteRes.json()) as ApiEnvelope<{
+        deleted: string[];
+        runs: { run_id: string }[];
+      }>;
+      expect(deleteBody.data.deleted).toEqual(["demo-run-1"]);
+      expect(deleteBody.data.runs.some((r) => r.run_id === "demo-run-1")).toBe(false);
+    } finally {
+      resetDemoWorkflows();
+    }
+  });
+
+  it("bulk-deletes runs permanently from disk in local mode", async () => {
+    const runFile = path.join(home, "workflow_runs", "run-1.json");
+    expect(fs.existsSync(runFile)).toBe(true);
+
+    const res = await workflowsPOST(
+      new Request("http://x/api/workflows", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "delete",
+          run_ids: ["run-1"],
+        }),
+      }),
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as ApiEnvelope<{
+      deleted: string[];
+      runs: { run_id: string }[];
+    }>;
+    expect(body.data.deleted).toEqual(["run-1"]);
+    expect(body.data.runs).toHaveLength(0);
+    expect(fs.existsSync(runFile)).toBe(false);
+  });
+
+  it("rejects invalid bulk workflow requests with 400", async () => {
+    const res = await workflowsPOST(
+      new Request("http://x/api/workflows", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "update_status", run_ids: [], status: "completed" }),
+      }),
+    );
+    expect(res.status).toBe(400);
   });
 });
 
