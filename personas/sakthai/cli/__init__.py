@@ -18,6 +18,7 @@ if sys.platform == "win32":
 from .. import __version__
 from .agent import mcp, run
 from .chat import chat as chat_cmd
+from .ci import ci_cmd
 from .client import client_cmd
 from .cycle import cycle as cycle_cmd
 from .dashboard import dashboard_cmd
@@ -138,5 +139,6 @@ main.add_command(telegram_cmd)
 main.add_command(train_cmd)
 main.add_command(wiki_cmd)
 main.add_command(write_cmd)
+main.add_command(ci_cmd)
 
 __all__ = ["main"]

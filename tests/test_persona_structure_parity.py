@@ -21,6 +21,7 @@ EXPECTED_PERSONA_ITEMS = {
     "agent",
     "agent_platform",
     "auth.py",
+    "ci",
     "cli",
     "client",
     "config",
