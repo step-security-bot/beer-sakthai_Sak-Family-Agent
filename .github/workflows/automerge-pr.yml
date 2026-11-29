@@ -1,7 +1,12 @@
-name: Auto Merge Pull Request
+name: Pre-Merge PR Verification
 
 on:
   workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'Pull request number to verify'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -11,12 +16,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  automerge:
-    name: Auto Merge PR
+  verify:
+    name: Verify PR
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: read
       pull-requests: write
     steps:
       - name: Harden Runner
@@ -28,8 +33,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Auto-merge pull request
-        uses: reitermarkus/automerge@634d0a4b51134c163eee182ac9aa79133eb33e8d # v2.8.0
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          dry-run: true
+      - name: Verify PR Status
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+        run: |
+          echo "Automated merging is disabled per repository rules. Labeling PR #$PR_NUMBER for Beer's review."
+          gh pr edit "$PR_NUMBER" --add-label "ready-for-beer" || true

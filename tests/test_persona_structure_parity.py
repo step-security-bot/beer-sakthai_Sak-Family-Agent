@@ -83,6 +83,7 @@ EXPECTED_PACKAGE_ITEMS = {
     "agent_platform",
     "auth.py",
     "cli",
+    "ci",
     "client",
     "config.py",
     "cycle",

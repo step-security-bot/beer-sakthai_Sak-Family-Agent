@@ -1,11 +1,7 @@
-name: Auto Update Branches
+# Reconciled: Automated branch updates are handled by .github/workflows/auto-update-branch.yml.
+name: Auto Update Branches (Manual)
 
 on:
-  push:
-    branches:
-      - main
-      - staging
-      - develop
   workflow_dispatch:
     inputs:
       pr_filter:

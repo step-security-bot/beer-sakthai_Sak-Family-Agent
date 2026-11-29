@@ -1,19 +1,9 @@
-name: Enable Automerge for Dependabot
+name: Dependabot Review Verification
 
 on:
   pull_request:
     types: [opened, synchronize, reopened]
   workflow_dispatch:
-    inputs:
-      update_type:
-        description: 'Highest update type allowed (patch, minor, major)'
-        required: false
-        default: 'patch'
-        type: choice
-        options:
-          - patch
-          - minor
-          - major
 
 permissions:
   contents: read
@@ -23,13 +13,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  automerge:
-    name: Enable Automerge for Dependabot PRs
+  verify:
+    name: Verify Dependabot PR
     runs-on: ubuntu-latest
     timeout-minutes: 10
     if: github.repository == (github.event.pull_request.head.repo.full_name || github.repository) || github.event_name == 'workflow_dispatch'
     permissions:
-      contents: write
+      contents: read
       pull-requests: write
     steps:
       - name: Harden the runner
@@ -46,19 +36,14 @@ jobs:
             echo "is_dependabot=true" >> "$GITHUB_OUTPUT"
           else
             echo "is_dependabot=false" >> "$GITHUB_OUTPUT"
-            echo "PR authored by $PR_AUTHOR; halostatue automerge bypassed."
+            echo "PR authored by $PR_AUTHOR; bypassed."
           fi
 
-      - name: Check out repository
+      - name: Tag PR for Beer Review
         if: steps.check.outputs.is_dependabot == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Enable automerge via Dependabot Automerge
-        if: steps.check.outputs.is_dependabot == 'true'
-        uses: halostatue/dependabot-automerge@61a7c53cf7dd144b2e874cb0bc163ed4d3a89f22 # v1.0.1
-        with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-          update-type: ${{ inputs.update_type || 'patch' }}
-          merge-type: 'squash'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          echo "Automated merging is disabled per repository rules. Tagging PR #$PR_NUMBER for Beer's review."
+          gh pr edit "$PR_NUMBER" --add-label "ready-for-beer" || true

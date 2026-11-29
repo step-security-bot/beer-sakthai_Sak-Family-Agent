@@ -1,7 +1,12 @@
-name: Merge Dependency Update PRs
+name: Verify PR for Merge Readiness
 
 on:
   workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'Pull request number to verify'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -11,12 +16,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  merge:
-    name: Merge PR Action
+  verify:
+    name: Verify PR Action
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: read
       pull-requests: write
     steps:
       - name: Harden Runner
@@ -28,7 +33,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Run merge-pr-action
-        uses: desbo/merge-pr-action@1accf075c170137f89b939d6f5d7b2600d0dc344 # v0.3.2
-        with:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify Merge Readiness
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+        run: |
+          echo "Automated merging is disabled per repository rules. Verifying PR #$PR_NUMBER for Beer's review."
+          gh pr edit "$PR_NUMBER" --add-label "ready-for-beer" || true

@@ -66,8 +66,8 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
-          driver: ${{ steps.docker_creds.outputs.available == 'true' && vars.DOCKER_BUILD_CLOUD_ENDPOINT != '' && 'cloud' || 'docker-container' }}
-          endpoint: ${{ steps.docker_creds.outputs.available == 'true' && vars.DOCKER_BUILD_CLOUD_ENDPOINT || '' }}
+          driver: ${{ steps.docker_creds.outputs.available == 'true' && 'cloud' || 'docker-container' }}
+          endpoint: ${{ steps.docker_creds.outputs.available == 'true' && (vars.DOCKER_BUILD_CLOUD_ENDPOINT || 'sakthai001/sak-family-agent') || '' }}
 
       - name: Extract metadata
         id: meta

@@ -1,7 +1,12 @@
-name: GitHub Repository Self Approve
+name: GitHub Repository Review Verifier
 
 on:
   workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'Pull request number to verify'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -11,8 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  approve:
-    name: Run Self Approve Action
+  verify:
+    name: Verify PR Review Readiness
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -39,13 +44,13 @@ jobs:
             echo "has_key=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_key=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::App credentials are not configured; skipping self-approve execution."
+            echo "::notice::App credentials are not configured; skipping verification check."
           fi
 
-      - name: Self-approve pull request
-        if: steps.check_secret.outputs.has_key == 'true'
-        uses: nicklegan/github-repo-self-approve-action@bea11671222460fbc41ad06797a0de470985f602 # v1.0.1
-        with:
-          appid: ${{ secrets.SELF_APPROVE_APP_ID }}
-          privatekey: ${{ secrets.SELF_APPROVE_PRIVATE_KEY }}
-          installationid: ${{ secrets.SELF_APPROVE_INSTALLATION_ID }}
+      - name: Verify PR Review Status
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+        run: |
+          echo "Automated merging and automated approvals are restricted per repository rules. Verifying PR #$PR_NUMBER for Beer's review."
+          gh pr edit "$PR_NUMBER" --add-label "ready-for-beer" || true

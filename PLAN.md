@@ -401,17 +401,22 @@ All completed historical tasks (`✅ Done` / `[x]`) have been removed from the a
 
 ### 31. GitHub Actions & CI/CD Analytics Deep-Dive (2026-11-29)
 - [x] 2026-11-29 **Phase 1: CLI 'sak ci audit' Command & Audit Engine** `[SakJules]` — Implement `personas/sakthai/ci/audit.py` and `personas/sakthai/cli/ci.py` exposing Click command `sak ci audit` (`--json`, `--report`, `--strict`), register across all 6 personas with 100% parity, and add unit tests in `tests/test_cli_ci.py` and `tests/test_ci_audit.py`.
-- [/] **Phase 2: Comprehensive CI/CD Analytics Audit Report (`docs/ci-cd-analytics.md`)** `[SakJules]` — Publish full analytics breakdown of all 190 workflows, PR runner contention analysis, bottleneck diagnostics, Mermaid PR workflow pipeline architecture, and link in `docs/_Sidebar.md` / `docs/Home.md`.
-- [ ] **Phase 3: Auto-Merge Policy Reconciliation to 'Ready for Beer Review'** `[SakJules]` — Refactor auto-merge workflows (`dependabot-auto-merge.yml`, `auto-merge-bot.yml`, etc.) to replace automated merging with PR validation and adding `ready-for-beer` label; update `scripts/audit_repo_security.py` to assert zero auto-merge actions.
-- [ ] **Phase 4: PR Workflow Streamlining & Path Filtering** `[SakJules]` — Apply strict `paths` and `paths-ignore` to `ci.yml` (ignore docs) and `apps.yml` (apps only); retire deprecated OSSAR action; deduplicate redundant linters and branch updaters.
-- [ ] **Phase 5: 100% Harden-Runner Egress Security & Shared Tool Caching** `[SakJules]` — Inject StepSecurity Harden-Runner into remaining 78 workflows lacking egress filtering; standardize `uv` and `npm` caching; verify 100% supply-chain coverage.
-- [ ] **Phase 6: Full Verification, Quality Gates & Pull Request Delivery** `[SakJules]` — Verify 6-persona parity, pass `make lint`, `mypy`, `bandit`, `zizmor`, security audits, and full test suite ($\ge 96.0\%$ coverage); submit PR for Beer's review without auto-merge.
+- [x] 2026-11-29 **Phase 2: Comprehensive CI/CD Analytics Audit Report (`docs/ci-cd-analytics.md`)** `[SakJules]` — Publish full analytics breakdown of all 190 workflows, PR runner contention analysis, bottleneck diagnostics, Mermaid PR workflow pipeline architecture, and link in `docs/_Sidebar.md` / `docs/Home.md`.
+- [x] 2026-11-29 **Phase 3: Auto-Merge Policy Reconciliation to 'Ready for Beer Review'** `[SakJules]` — Refactor auto-merge workflows (`dependabot-auto-merge.yml`, `auto-merge-bot.yml`, etc.) to replace automated merging with PR validation and adding `ready-for-beer` label; update `scripts/audit_repo_security.py` to assert zero auto-merge actions.
+- [x] 2026-11-29 **Phase 4: PR Workflow Streamlining & Path Filtering** `[SakJules]` — Apply strict `paths` and `paths-ignore` to `ci.yml` (ignore docs) and `apps.yml` (apps only); retire deprecated OSSAR action; deduplicate redundant linters and branch updaters.
+- [x] 2026-11-29 **Phase 5: 100% Harden-Runner Egress Security & Shared Tool Caching** `[SakJules]` — Inject StepSecurity Harden-Runner into remaining 78 workflows lacking egress filtering; standardize `uv` and `npm` caching; verify 100% supply-chain coverage.
+- [x] 2026-11-29 **Phase 6: Full Verification, Quality Gates & Pull Request Delivery** `[SakJules]` — Verify 6-persona parity, pass `make lint`, `mypy`, `bandit`, `zizmor`, security audits, and full test suite ($\ge 96.0\%$ coverage); submit PR for Beer's review without auto-merge.
+
+### 32. CI Failure Fixes & Docker Build Cloud Integration (2026-11-29)
+- [x] 2026-11-29 **Phase 1: CI Failure Remediation** `[SakJules]` — Resolve git whitespace checks by stripping trailing whitespace in `docs/ci-cd-analytics.md` and fix npm workspaces resolution in `apps.yml` by using `--no-workspaces` for clean install.
+- [x] 2026-11-29 **Phase 2: Docker Build Cloud Integration** `[SakJules]` — Add Docker Build Cloud job (`docker`) to `ci.yml` and synchronize endpoint `sakthai001/sak-family-agent` in `build.yml` with strict SHA pinning, Harden-Runner egress monitoring, and cache/registry output logic.
+- [x] 2026-11-29 **Phase 3: Verification & PR Delivery** `[SakJules]` — Verify `make lint`, `python3 scripts/audit_repo_security.py`, `pytest`, and push fix to PR #2135 without auto-merge.
 
 ## 📋 Sub-Plans
 
 | Plan | Location | Status |
 |---|---|---|
-| CI/CD Analytics & Optimization Deep-Dive | [`docs/superpowers/plans/2026-11-29-github-actions-analytics-and-optimization.md`](./docs/superpowers/plans/2026-11-29-github-actions-analytics-and-optimization.md) | 🟡 In Progress (2026-11-29) — Phase 1 active |
+| CI/CD Analytics & Optimization Deep-Dive | [`docs/superpowers/plans/2026-11-29-github-actions-analytics-and-optimization.md`](./docs/superpowers/plans/2026-11-29-github-actions-analytics-and-optimization.md) | 🟢 Complete (2026-11-29) — All 6 phases verified |
 | Unified Wiki & Knowledge Architecture | [`docs/superpowers/plans/2026-11-28-unified-wiki-and-knowledge-architecture.md`](./docs/superpowers/plans/2026-11-28-unified-wiki-and-knowledge-architecture.md) | 🟢 Complete (2026-11-28) — All 4 phases verified |
 | Dashboard Interactive Runner & Curation | [`docs/plans/2026-11-28-sak-agent-dashboard-interactive-runner.md`](./docs/plans/2026-11-28-sak-agent-dashboard-interactive-runner.md) | 🟢 Complete (2026-11-28) — All 5 phases verified |
 | SakSit Phase 2 Enhancements | [`docs/plans/2026-11-27-saksit-phase2-enhancements.md`](./docs/plans/2026-11-27-saksit-phase2-enhancements.md) | 🟢 Complete (2026-11-27) — All 5 TDD phases verified |
