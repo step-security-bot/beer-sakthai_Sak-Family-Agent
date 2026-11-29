@@ -1,5 +1,14 @@
 # Sak-Family-Agent Whole-Repository Refactor Implementation Plan
 
+> **⚠️ SUPERSEDED (2026-11-23).** This plan predates the current layout. Its canonical
+> package path `personas/sakthai/sakthai/` never existed and has been replaced by
+> `personas/sakthai/` (mapped by the root `pyproject.toml` `[tool.setuptools] package-dir`).
+> `apps/agent_workflow_framework/` and `infra/hermes-agents/` no longer exist. The one
+> still-live piece — full-tree package parity — shipped as
+> `tests/test_persona_package_parity.py`; see
+> [`docs/adr/ADR-0001-persona-package-duplication.md`](../../adr/ADR-0001-persona-package-duplication.md).
+> Do not execute the steps below verbatim.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Eliminate package and pipeline duplication across all 6 agent personas (`personas/*`), enforce canonical `sys.path` resolution across all maintenance scripts (`scripts/`), purge 284 committed temporary subagent scratch files from `apps/*/.agents/`, package and isolate `apps/agent_workflow_framework/`, and lock in repository-wide structural invariants with automated unit tests and a refreshed dashboard snapshot.

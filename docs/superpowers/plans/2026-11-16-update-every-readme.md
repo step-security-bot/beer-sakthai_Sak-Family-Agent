@@ -1,5 +1,12 @@
 # Update Every README.md in Repository Implementation Plan
 
+> **⚠️ SUPERSEDED (2026-11-23).** The README work this plan describes has largely landed —
+> the root README now carries verified skill, persona, and test-file counts. The plan's
+> Task 6 Step 4 prescribes `gh pr merge --merge --delete-branch --admin`, which **conflicts
+> with `AGENTS.md` rule 5** (never auto-merge; a human merges). `apps/agent_workflow_framework/`
+> and `personas/sakthai/sakthai/` no longer exist, and the "2,823+ tests" figure is stale.
+> Do not execute the steps below verbatim.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Comprehensively audit, synchronize, and modernize every `README.md` across the House of Sak repository, aligning all skill counts, persona roles, CLI usage (`uv run`), recent architectural upgrades, and subproject documentation while strictly honoring test invariants.
