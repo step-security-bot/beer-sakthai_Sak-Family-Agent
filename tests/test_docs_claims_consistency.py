@@ -89,3 +89,16 @@ class TestDocsClaimsConsistency(unittest.TestCase):
                 text[:2000].upper(),
                 f"{rel} must carry a superseded banner in its first 2000 characters",
             )
+
+    def test_version_claims_match_pyproject(self) -> None:
+        pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        declared = re.search(r'^version\s*=\s*"([^"]+)"', pyproject, re.MULTILINE)
+        self.assertIsNotNone(declared, "root pyproject.toml must declare a version")
+        version = declared.group(1)
+
+        readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn(
+            f"version is `{version}`",
+            readme,
+            f"README must state the package version {version} from pyproject.toml",
+        )
