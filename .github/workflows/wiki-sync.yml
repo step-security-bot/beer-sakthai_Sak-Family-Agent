@@ -44,6 +44,7 @@ jobs:
       - name: Prepare Wiki Documentation Structure
         run: |
           mkdir -p build/wiki
+          python scripts/sync_wiki.py --docs-dir docs --lint
           python scripts/sync_wiki.py --docs-dir docs --wiki-dir build/wiki
 
       - name: Check if Wiki is initialized

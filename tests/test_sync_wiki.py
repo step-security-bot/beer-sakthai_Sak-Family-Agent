@@ -11,6 +11,7 @@ from scripts.sync_wiki import (
     main,
     sanitize_wiki_filename,
     sync_docs_to_wiki,
+    validate_wikilinks,
 )
 
 
@@ -55,9 +56,9 @@ def test_sync_docs_to_wiki(tmp_path: Path) -> None:
     assert "Home.md" in synced
     assert "_Sidebar.md" in synced
 
-    # Check content rewrite
+    # Check content rewrite to canonical Gollum [[Display Text|Target]] format
     content = (wiki_dir / "getting-started.md").read_text(encoding="utf-8")
-    assert "[[architecture|Architecture]]" in content
+    assert "[[Architecture|architecture]]" in content
 
 
 def test_sync_docs_missing_dir(tmp_path: Path) -> None:
@@ -77,6 +78,14 @@ def test_main_cli(tmp_path: Path) -> None:
     assert (wiki_dir / "guide.md").exists()
 
 
+def test_main_cli_missing_wiki_dir(tmp_path: Path) -> None:
+    docs_dir = tmp_path / "docs"
+    docs_dir.mkdir()
+    with pytest.raises(SystemExit) as excinfo:
+        main(["--docs-dir", str(docs_dir)])
+    assert excinfo.value.code == 2
+
+
 def test_sync_docs_with_images_and_footer(tmp_path: Path) -> None:
     docs_dir = tmp_path / "docs"
     docs_dir.mkdir()
@@ -93,7 +102,7 @@ def test_sync_docs_with_images_and_footer(tmp_path: Path) -> None:
     assert (wiki_dir / "images" / "personas" / "sakjules.svg").exists()
     assert "_Footer.md" in synced
     assert (wiki_dir / "_Footer.md").read_text(encoding="utf-8") == "Custom Footer"
-    assert "[[target|Sub Link]]" in (wiki_dir / "page.md").read_text(encoding="utf-8")
+    assert "[[Sub Link|target]]" in (wiki_dir / "page.md").read_text(encoding="utf-8")
 
 
 def test_sync_docs_with_custom_home_and_sidebar(tmp_path: Path) -> None:
@@ -109,3 +118,39 @@ def test_sync_docs_with_custom_home_and_sidebar(tmp_path: Path) -> None:
     assert "_Sidebar.md" in synced
     assert (wiki_dir / "Home.md").read_text(encoding="utf-8") == "# Official Custom Home"
     assert (wiki_dir / "_Sidebar.md").read_text(encoding="utf-8") == "- [[Custom Sidebar]]"
+
+
+def test_validate_wikilinks_unit(tmp_path: Path) -> None:
+    docs_dir = tmp_path / "docs"
+    docs_dir.mkdir()
+    (docs_dir / "Home.md").write_text("# Home\n\n[[Valid|page1]]\n[[#anchor]]\n", encoding="utf-8")
+    (docs_dir / "page1.md").write_text("# Page 1\n\n[Markdown Link](Home.md)", encoding="utf-8")
+
+    report = validate_wikilinks(docs_dir)
+    assert report["valid"] is True
+    assert report["total_pages"] == 2
+    assert report["total_links"] == 2
+    assert len(report["broken_links"]) == 0
+
+    # Add broken link
+    (docs_dir / "broken.md").write_text("[[Missing Page|non-existent]]\n", encoding="utf-8")
+    broken_report = validate_wikilinks(docs_dir)
+    assert broken_report["valid"] is False
+    assert len(broken_report["broken_links"]) == 1
+    assert broken_report["broken_links"][0]["target"] == "non-existent"
+
+
+def test_main_cli_lint_mode(tmp_path: Path) -> None:
+    docs_dir = tmp_path / "docs"
+    docs_dir.mkdir()
+    (docs_dir / "Home.md").write_text("# Home\n\n[[Page|page]]", encoding="utf-8")
+    (docs_dir / "page.md").write_text("# Page", encoding="utf-8")
+
+    # Valid lint mode
+    ret = main(["--docs-dir", str(docs_dir), "--lint"])
+    assert ret == 0
+
+    # Failing lint mode
+    (docs_dir / "broken.md").write_text("[[Missing|bad-link]]", encoding="utf-8")
+    fail_ret = main(["--docs-dir", str(docs_dir), "--lint"])
+    assert fail_ret == 1

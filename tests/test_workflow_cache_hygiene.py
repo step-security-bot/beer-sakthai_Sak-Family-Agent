@@ -511,3 +511,26 @@ def test_core_workflows_have_harden_runner_and_timeouts() -> None:
 
     nfu_data = yaml.safe_load((WORKFLOWS_DIR / "no-free-usage.yml").read_text(encoding="utf-8"))
     assert nfu_data["jobs"]["check-engagement"].get("timeout-minutes") == 5
+
+
+def test_wiki_bidirectional_sync_workflows() -> None:
+    """Validate forward and reverse GitHub Wiki synchronization workflows."""
+    forward_file = WORKFLOWS_DIR / "wiki-sync.yml"
+    reverse_file = WORKFLOWS_DIR / "wiki-reverse-sync.yml"
+
+    assert forward_file.is_file(), "wiki-sync.yml must exist"
+    assert reverse_file.is_file(), "wiki-reverse-sync.yml must exist"
+
+    forward_content = forward_file.read_text(encoding="utf-8")
+    assert "--lint" in forward_content, "wiki-sync.yml must include link lint preflight"
+
+    reverse_data = yaml.safe_load(reverse_file.read_text(encoding="utf-8"))
+    on_clause = reverse_data.get("on") or reverse_data.get(True)
+    assert "gollum" in on_clause, "wiki-reverse-sync.yml must trigger on gollum"
+    assert "workflow_dispatch" in on_clause
+
+    assert reverse_data.get("permissions") == {"contents": "read"}
+    job_data = reverse_data["jobs"]["reverse-sync"]
+    assert job_data.get("timeout-minutes") == 15
+    assert job_data.get("permissions") == {"contents": "write", "pull-requests": "write"}
+    assert "concurrency" in reverse_data
