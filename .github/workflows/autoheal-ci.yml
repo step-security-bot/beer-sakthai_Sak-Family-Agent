@@ -59,7 +59,7 @@ jobs:
         uses: nolekek/AutoHeal-CI@eafa410862f761d5a8f96ea946d07c9d0d7f33d7 # v1.3.0
         with:
           api_key: ${{ secrets.GEMINI_API_KEY }}
-          model: "gemini-3.8-flash"
+          model: "gemini-4-neon"
           provider: "gemini"
           github_token: ${{ secrets.GITHUB_TOKEN }}
           test_command: ${{ inputs.test_command }}
