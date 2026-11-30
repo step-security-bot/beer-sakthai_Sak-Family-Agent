@@ -123,7 +123,7 @@ To prevent supply-chain attacks (such as tag mutation, compromised upstream acco
 | **Workflow Doctor** | [`iamarunbrahma/workflow-doctor`](https://github.com/iamarunbrahma/workflow-doctor) | `v1.0.0` | `c7d9497acff1acb398ed1da76add1cc92536afd2` | `contents: read` | Audits GitHub Actions workflows for security, reliability, cost, and maintainability with JSON reporting |
 | **Agent Skills Doctor** | [`ravi-arnan/agent-skills-doctor`](https://github.com/ravi-arnan/agent-skills-doctor) | `v1.2.0` | `bfe08bdbe5ff00ded2a3d8f4afdab47282319826` | `contents: read` | Zero-dependency health check, linter, and token auditor for AI agent skills across agent harnesses |
 | **Auto Close Fixed Issues** | [`wow-actions/auto-close-fixed-issues`](https://github.com/wow-actions/auto-close-fixed-issues) | `v1.1.0` | `d87a73261d3881451f5b35a80cfe0eaed3e95931` | `contents: read`, `issues: write`, `pull-requests: read` | Automatically closes issues fixed in pull requests targeting non-default branches |
-| **npm Audit Fix** | [`grandmasterdev/github-action-npm-audit-fix`](https://github.com/grandmasterdev/github-action-npm-audit-fix) | `v1.1.0` | `acb53f70fb4406f6b03e9df77ab5a76611b024b5` | `contents: write`, `pull-requests: write` | Attempts automated npm security audit fix and creates update branches / reports |
+| **npm Audit Fix** | [`peter-evans/create-pull-request`](https://github.com/peter-evans/create-pull-request) | `v8.1.3` | `3ffccacd46053766916f087ce41d627c0b8cf2d1` | `contents: write`, `pull-requests: write` | Runs `npm audit fix` and opens a pull request with the updated lockfile |
 | **Clean Engine** | [`houselearning/Clean`](https://github.com/houselearning/Clean) | `1.0.0` | `837a968808c96d6c317449b7e9e2bc75af4e5832` | `contents: write`, `pull-requests: write`, `issues: write` | Creates draft PRs, applies issue fixes, and validates pull requests for typos |
 | **Dependabot Risk Report** | [`DigiCatalyst-Systems/dependabot-risk`](https://github.com/DigiCatalyst-Systems/dependabot-risk) | `v1.2.1` | `b52f928fe6f146f7aa29d5c820d7cd1cc57ece41` | `contents: read`, `pull-requests: write`, `issues: write` | Ranks Dependabot and Renovate PRs by release notes risk rather than semver |
 | **PR-Agent Pro AI Reviewer** | [`meanusarcanus/ai-pr-reviewer-action`](https://github.com/meanusarcanus/ai-pr-reviewer-action) | `v1.0.0` | `9a2e09833376f54db095b71ca638d2204485c31a` | `contents: read`, `pull-requests: write`, `issues: write` | Automated AI pull request code review, security leak detection, and diff suggestions |
@@ -1710,16 +1710,24 @@ Automatically closes issues fixed in pull requests targeting non-default branche
 ```
 
 ### 3.124 npm Audit Fix Action ([`.github/workflows/npm-audit-fix.yml`](../.github/workflows/npm-audit-fix.yml))
-Runs automated vulnerability remediation via npm audit fix and creates automated fix branches or reports:
+Runs automated vulnerability remediation via `npm audit fix` and opens a pull request with the updated lockfile:
 
 ```yaml
-- name: Run npm Audit Fix
-  uses: grandmasterdev/github-action-npm-audit-fix@acb53f70fb4406f6b03e9df77ab5a76611b024b5 # v1.1.0
+- name: Apply audit fixes
+  working-directory: ${{ inputs.working_dir || 'apps/sak_agent_dashboard' }}
+  run: npm audit fix
+
+- name: Open pull request with fixes
+  uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
   with:
-    working-dir: ${{ inputs.working_dir || 'apps/sak_agent_dashboard' }}
-    github-user: "github-actions[bot]"
-    github-email: "github-actions[bot]@users.noreply.github.com"
-    github-token: ${{ secrets.GITHUB_TOKEN }}
+    token: ${{ secrets.GITHUB_TOKEN }}
+    branch: npm-audit-fix
+    delete-branch: true
+    title: "chore(deps): apply npm audit fixes"
+    commit-message: "chore(deps): apply npm audit fixes"
+    add-paths: |
+      apps/sak_agent_dashboard/package.json
+      apps/sak_agent_dashboard/package-lock.json
 ```
 
 ### 3.125 Clean Engine Action ([`.github/workflows/clean-engine.yml`](../.github/workflows/clean-engine.yml))
