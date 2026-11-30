@@ -1714,7 +1714,7 @@ Runs automated vulnerability remediation via `npm audit fix` and opens a pull re
 
 ```yaml
 - name: Apply audit fixes
-  working-directory: ${{ inputs.working_dir || 'apps/sak_agent_dashboard' }}
+  working-directory: apps/sak_agent_dashboard
   run: npm audit fix
 
 - name: Open pull request with fixes

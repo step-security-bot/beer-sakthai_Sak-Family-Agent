@@ -2,12 +2,6 @@ name: npm Audit Fix
 
 on:
   workflow_dispatch:
-    inputs:
-      working_dir:
-        description: "Project directory containing package.json"
-        required: false
-        default: "apps/sak_agent_dashboard"
-        type: string
   schedule:
     - cron: "0 6 * * 1"
 
@@ -45,15 +39,15 @@ jobs:
           cache-dependency-path: "apps/sak_agent_dashboard/package-lock.json"
 
       - name: Install dependencies
-        working-directory: ${{ inputs.working_dir || 'apps/sak_agent_dashboard' }}
+        working-directory: apps/sak_agent_dashboard
         run: npm ci
 
       - name: Apply audit fixes
-        working-directory: ${{ inputs.working_dir || 'apps/sak_agent_dashboard' }}
+        working-directory: apps/sak_agent_dashboard
         run: npm audit fix
 
       - name: Fail on remaining high-severity vulnerabilities
-        working-directory: ${{ inputs.working_dir || 'apps/sak_agent_dashboard' }}
+        working-directory: apps/sak_agent_dashboard
         run: npm audit --audit-level=high
 
       - name: Open pull request with fixes
