@@ -1715,7 +1715,7 @@ Runs automated vulnerability remediation via `npm audit fix` and opens a pull re
 ```yaml
 - name: Apply audit fixes
   working-directory: apps/sak_agent_dashboard
-  run: npm audit fix
+  run: npm audit fix --workspaces=false
 
 - name: Open pull request with fixes
   uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
