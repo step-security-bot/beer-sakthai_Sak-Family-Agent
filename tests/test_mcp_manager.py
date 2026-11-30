@@ -250,6 +250,7 @@ class TestConnectServersMocked:
         mock_client.as_tools.return_value = []
         with (
             patch("os.name", "posix"),
+            patch("sakthai.mcp.manager.shutil.which", return_value="/usr/bin/node"),
             patch("sakthai.mcp.manager.StdioMCPClient", return_value=mock_client) as MockStdio,
             connect_servers([spec]) as tools,
         ):

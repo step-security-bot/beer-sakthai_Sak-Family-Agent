@@ -56,6 +56,7 @@ def test_dashboard_exit_code_propagation(
     monkeypatch: pytest.MonkeyPatch, runner: CliRunner
 ) -> None:
     monkeypatch.setattr(dash_mod, "run_repo_argv", lambda argv, **kw: 5)
+    monkeypatch.setattr(dash_mod.shutil, "which", lambda cmd: "/usr/bin/npm")
     for cmd in ["dev", "build", "test", "install", "gen-types"]:
         result = runner.invoke(main, ["dashboard", cmd])
         assert result.exit_code == 5

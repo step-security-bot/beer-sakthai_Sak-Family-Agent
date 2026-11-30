@@ -26,7 +26,8 @@ def dashboard_cmd() -> None:
 @click.option("--dry-run", is_flag=True, help="Print command without executing.")
 def dashboard_dev(dry_run: bool) -> None:
     """Start the Next.js development server for the dashboard."""
-    _check_npm()
+    if not dry_run:
+        _check_npm()
     code = run_repo_argv(["npm", "run", "dev"], cwd=DASHBOARD_DIR, dry_run=dry_run)
     if code != 0:
         sys.exit(code)
@@ -36,7 +37,8 @@ def dashboard_dev(dry_run: bool) -> None:
 @click.option("--dry-run", is_flag=True, help="Print command without executing.")
 def dashboard_build(dry_run: bool) -> None:
     """Build the production Next.js dashboard bundle."""
-    _check_npm()
+    if not dry_run:
+        _check_npm()
     code = run_repo_argv(["npm", "run", "build"], cwd=DASHBOARD_DIR, dry_run=dry_run)
     if code != 0:
         sys.exit(code)
@@ -46,7 +48,8 @@ def dashboard_build(dry_run: bool) -> None:
 @click.option("--dry-run", is_flag=True, help="Print command without executing.")
 def dashboard_test(dry_run: bool) -> None:
     """Run vitest and workflow tests in the dashboard."""
-    _check_npm()
+    if not dry_run:
+        _check_npm()
     code = run_repo_argv(["npm", "run", "test"], cwd=DASHBOARD_DIR, dry_run=dry_run)
     if code != 0:
         sys.exit(code)
@@ -56,7 +59,8 @@ def dashboard_test(dry_run: bool) -> None:
 @click.option("--dry-run", is_flag=True, help="Print command without executing.")
 def dashboard_install(dry_run: bool) -> None:
     """Install Node.js dependencies for the dashboard."""
-    _check_npm()
+    if not dry_run:
+        _check_npm()
     code = run_repo_argv(["npm", "install"], cwd=DASHBOARD_DIR, dry_run=dry_run)
     if code != 0:
         sys.exit(code)
