@@ -13,7 +13,9 @@ commands:
             - uv-cache-v1-
       - run:
           name: Install uv
-          command: curl -LsSf https://astral.sh/uv/install.sh | sh
+          command: |
+            curl -LsSf https://astral.sh/uv/install.sh | sh
+            echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$BASH_ENV"
       - run:
           name: Sync dependencies
           command: ~/.local/bin/uv sync --locked --all-extras --group dev
@@ -21,6 +23,17 @@ commands:
           key: uv-cache-v1-{{ checksum "uv.lock" }}
           paths:
             - ~/.cache/uv
+
+  install-testsuite:
+    description: Install the CircleCI CLI and the Smarter Testing extension
+    steps:
+      - run:
+          name: Install CircleCI CLI and testsuite extension
+          command: |
+            curl -fLSs https://circle.ci/cli | DESTDIR="$HOME/.local/bin" bash
+            export PATH="$HOME/.local/bin:$PATH"
+            echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$BASH_ENV"
+            circleci extension install testsuite
 
 jobs:
   test:
@@ -33,9 +46,15 @@ jobs:
     steps:
       - checkout
       - install-uv
+      - install-testsuite
       - run:
-          name: Run tests with coverage
-          command: ~/.local/bin/uv run --locked pytest --cov=sakthai --cov-report=xml --cov-report=term-missing --cov-fail-under=96 tests/
+          name: Run tests with Smarter Testing
+          command: circleci testsuite run "tests"
+          environment:
+            # The suite stays coverage-free so `circleci testsuite doctor`
+            # can sample a subset. CI adds coverage, and pyproject.toml's
+            # coverage fail_under=96 enforces the floor.
+            PYTEST_ADDOPTS: "--cov=sakthai --cov-report=xml --cov-report=term-missing"
       - store_artifacts:
           path: coverage.xml
 
