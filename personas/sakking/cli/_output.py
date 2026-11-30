@@ -80,6 +80,7 @@ class OutputContext:
                 file=self.stdout,
                 no_color=self.no_color,
                 highlight=False,
+                force_terminal=not self.no_color,
             )
         return self._console
 
@@ -90,6 +91,7 @@ class OutputContext:
                 file=self.stderr,
                 no_color=self.no_color,
                 highlight=False,
+                force_terminal=not self.no_color,
             )
         return self._err_console
 

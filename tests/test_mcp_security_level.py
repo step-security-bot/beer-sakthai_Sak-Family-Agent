@@ -120,6 +120,7 @@ def test_manager_runs_balanced_by_default(monkeypatch: pytest.MonkeyPatch) -> No
     mock_client = MagicMock()
     mock_client.as_tools.return_value = []
     with (
+        patch("sakthai.mcp.manager.shutil.which", return_value="/usr/bin/node"),
         patch("sakthai.mcp.manager.StdioMCPClient", return_value=mock_client) as MockStdio,
         connect_servers([spec]),
     ):
@@ -147,6 +148,7 @@ def test_manager_strict_starts_an_approved_server(monkeypatch: pytest.MonkeyPatc
     mock_client = MagicMock()
     mock_client.as_tools.return_value = []
     with (
+        patch("sakthai.mcp.manager.shutil.which", return_value="/usr/bin/node"),
         patch("sakthai.mcp.manager.StdioMCPClient", return_value=mock_client) as MockStdio,
         connect_servers([spec]),
     ):
