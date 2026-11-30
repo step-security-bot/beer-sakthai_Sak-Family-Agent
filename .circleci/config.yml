@@ -38,11 +38,13 @@ jobs:
       - run:
           name: Run tests with Smarter Testing
           command: circleci testsuite run "tests"
-          environment:
-            # The suite stays coverage-free so `circleci testsuite doctor`
-            # can sample a subset. CI adds coverage, and pyproject.toml's
-            # coverage fail_under=96 enforces the floor.
-            PYTEST_ADDOPTS: "--cov=sakthai --cov-report=xml --cov-report=term-missing"
+      - run:
+          name: Check coverage
+          command: |
+            ~/.local/bin/uv run pytest tests/ --no-header -q --tb=short \
+              --cov=sakthai --cov-branch \
+              --cov-report=xml --cov-report=term-missing \
+              --cov-fail-under=96
       - store_artifacts:
           path: coverage.xml
 
