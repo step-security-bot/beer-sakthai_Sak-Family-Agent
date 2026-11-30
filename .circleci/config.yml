@@ -24,17 +24,6 @@ commands:
           paths:
             - ~/.cache/uv
 
-  install-testsuite:
-    description: Install the CircleCI CLI and the Smarter Testing extension
-    steps:
-      - run:
-          name: Install CircleCI CLI and testsuite extension
-          command: |
-            curl -fLSs https://circle.ci/cli | DESTDIR="$HOME/.local/bin" bash
-            export PATH="$HOME/.local/bin:$PATH"
-            echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$BASH_ENV"
-            circleci extension install testsuite
-
 jobs:
   test:
     parameters:
@@ -46,7 +35,6 @@ jobs:
     steps:
       - checkout
       - install-uv
-      - install-testsuite
       - run:
           name: Run tests with Smarter Testing
           command: circleci testsuite run "tests"
