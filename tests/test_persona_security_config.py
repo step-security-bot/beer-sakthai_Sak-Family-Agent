@@ -207,7 +207,9 @@ def test_remote_mcp_servers_point_at_reviewed_hosts(persona: str) -> None:
 
 
 @pytest.mark.parametrize("persona", PERSONA_NAMES)
-def test_mcp_headers_hold_no_literal_credentials(persona: str, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_mcp_headers_hold_no_literal_credentials(
+    persona: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     for var in (
         "FIGMA_ACCESS_TOKEN",
         "FIGMA_TOKEN",
