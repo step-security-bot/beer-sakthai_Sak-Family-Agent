@@ -44,8 +44,6 @@ jobs:
           # when: always ensures coverage reports even when Smarter Testing reruns fail.
           name: Coverage check (full suite)
           when: always
-          command: ~/.local/bin/uv run pytest tests/ -q --cov=sakthai --cov-branch --cov-report=xml --cov-report=term-missing --cov-fail-under=96
-          name: Check coverage
           command: |
             ~/.local/bin/uv run pytest tests/ --no-header -q --tb=short \
               --cov=sakthai --cov-branch \

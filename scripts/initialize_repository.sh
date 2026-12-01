@@ -86,7 +86,9 @@ check_file() {
 }
 
 info "repository root: $ROOT_DIR"
-[[ -f .git/HEAD ]] || fail "run this script from a Git checkout"
+# `git rev-parse` accepts both a `.git` directory and the `.git` file used by
+# linked worktrees, so this check also works inside `git worktree` checkouts.
+git rev-parse --is-inside-work-tree >/dev/null 2>&1 || fail "run this script from a Git checkout"
 
 for dir in "${REQUIRED_DIRS[@]}"; do
     ensure_dir "$dir"
