@@ -45,7 +45,13 @@ def test_file_session_store_checkpoint_and_revert(temp_dir):
     # After revert, key2 should be gone and original data restored
     exported = mem.export_to_dict()
     assert "key2" not in exported
-    assert exported == data["memory_snapshot"]
+
+    # exported_at is a live timestamp refreshed on every export_to_dict() call;
+    # exclude it so the assertion doesn't flap across a 1-second boundary.
+    def _no_ts(d: dict) -> dict:
+        return {k: v for k, v in d.items() if k != "exported_at"}
+
+    assert _no_ts(exported) == _no_ts(data["memory_snapshot"])
     # List checkpoints returns our snapshot id
     assert store.list_checkpoints() == [snap_id]
     # Retrieve checkpoint returns a SessionSnapshot with matching id

@@ -39,6 +39,12 @@ jobs:
           name: Run tests with Smarter Testing
           command: circleci testsuite run "tests"
       - run:
+          # Coverage must run on the full suite, not on per-atom reruns (which
+          # cover only 5-10% of the codebase and always fail the 96% floor).
+          # when: always ensures coverage reports even when Smarter Testing reruns fail.
+          name: Coverage check (full suite)
+          when: always
+          command: ~/.local/bin/uv run pytest tests/ -q --cov=sakthai --cov-branch --cov-report=xml --cov-report=term-missing --cov-fail-under=96
           name: Check coverage
           command: |
             ~/.local/bin/uv run pytest tests/ --no-header -q --tb=short \
