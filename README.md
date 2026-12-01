@@ -60,6 +60,29 @@
 | **Optimizer & Graders** | Evaluator-Optimizer Engine & Unified Graders (`sakthai run --optimize`, `eval bench`) | `🟢 INTEGRATED` | Iterative refinement rubrics, CodeGrader & ModelGrader |
 | **CI/CD Automation** | StepSecurity, AutoHeal-CI, Daily Dependabot & PR Automations | `⚙️ HARDENED` | Egress audit, daily dependency updates (`interval: "daily"`) & manual user review |
 
+---
+
+## 🚀 SakThai 0.5B Evaluation & 25-Round Self-Improving Training
+
+> **Models**: `Nanthasit/sakthai-context-0.5b-merged-v3` & `Nanthasit/sakthai-context-0.5b-tools-sft-v3`
+>
+> **Cost Policy**: $0.00 USD (Local CPU/GPU & Free-tier Hugging Face / ZeroGPU)
+>
+> **Cycle Framework**: Sak 6-Stage Growth Cycle (`💭 Dream ➔ 🌟 Hope ➔ ❤️ Care ➔ 🎉 Joy ➔ 🛡️ Trust ➔ 🚀 Growth`)
+
+### Evaluation Harness (`evaluation_tasks/sakthai_eval/`)
+- **Tool-Call Benchmark**: Validates JSON tool argument extraction and exact-match dispatch.
+- **Context Benchmark**: Tests long-context retrieval and summarization cohesion.
+- **Math Reasoning Dataset**: Prompts require a `<scratchpad>` trace and an exact final numeric answer (for example, the muffin arithmetic check).
+
+### 25-Round Generative AI Self-Improving Loop (planned)
+The repository currently ships the evaluation harness and benchmark datasets only.
+The loop below is planned work, not implemented behaviour.
+1. **Synthetic Generation**: Model produces challenging reasoning and tool-use queries.
+2. **Teacher Verification**: Programmatic Python assertions and calculator checks verify intermediate steps.
+3. **ORPO / DPO Alignment**: Iterative preference optimization for 25 rounds.
+4. **Hub Publication**: Verified weights and evaluation reports pushed to Hugging Face Hub (`hf upload`).
+
 > **Six personas, one shared runtime.**
 > House of Sak is a local-first, provider-agnostic AI agent workspace combining a durable SQLite memory store, an extensible tool loop, Model Context Protocol (MCP) support, persona-specific skills, multi-agent coordination, and an interactive Next.js dashboard.
 > The ecosystem revolves around the six-stage growth cycle: **Dream → Hope → Care → Joy → Trust → Growth**.

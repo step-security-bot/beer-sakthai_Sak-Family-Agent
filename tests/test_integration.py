@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from sakthai.agent.loop import run_agent
+from sakthai.agent.providers.base import AgentError
 from sakthai.memory.store import MemoryStore
 
 pytestmark = pytest.mark.integration
@@ -45,6 +46,7 @@ def test_gemini_live_smoke(tmp_path: Path) -> None:
 
     try:
         from google import genai  # noqa: F401
+        from google.genai import errors as genai_errors
     except Exception as exc:  # pragma: no cover - depends on native libs
         pytest.skip(f"google-genai not importable: {exc}")
 
@@ -61,6 +63,14 @@ def test_gemini_live_smoke(tmp_path: Path) -> None:
             )
         except (AuthError, httpx.ConnectError, httpx.TimeoutException) as exc:
             pytest.skip(f"Gemini unavailable (auth/quota/network): {exc}")
+        except genai_errors.ClientError as exc:
+            if exc.code in (402, 429):
+                pytest.skip(f"Gemini unavailable (quota): {exc}")
+            raise
+        except AgentError as exc:
+            if any(marker in str(exc) for marker in ("402", "429", "RESOURCE_EXHAUSTED")):
+                pytest.skip(f"Gemini unavailable (quota): {exc}")
+            raise
     finally:
         store.close()
     assert result.text.strip()

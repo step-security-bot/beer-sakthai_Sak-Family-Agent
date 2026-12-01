@@ -391,7 +391,7 @@ All completed historical tasks (`✅ Done` / `[x]`) have been removed from the a
 
 ### 29. Scorecard Pinned-Dependencies Alerts #21882 / #21883 in `services/sak-mcp-gateway/Dockerfile` (2026-11-28)
 - [x] 2026-11-28 **Phase 1: Pin and Make the Image Buildable** — Pin the base image by digest (alert #21882, line 1) and replace the unpinned `pip install .` (alert #21883, line 11) with the hash-locked pattern from `infra/servicequotebot/docker/Dockerfile`: uv pinned by digest exports `uv.lock`, then `pip install --require-hashes`. The old line also failed to build (no `README.md` or `src/` yet at that step), so the image now runs from `PYTHONPATH=/app/src`.
-- [/] **Phase 2: Regression Test & Delivery** — Add a test that pins the Dockerfile's base image and installs, run the quality gates, and merge on green CI.
+- [x] 2026-12-01 **Phase 2: Regression Test & Delivery** — Add a test that pins the Dockerfile's base image and installs, run the quality gates, and merge on green CI. Delivered as `tests/test_dockerfile_pinning.py`; full suite green (4700 passed, coverage 96.12%). Live Gemini smoke now self-skips on depleted credits (402/429) instead of failing.
 
 ### 30. Unified Wiki & Knowledge Architecture (2026-11-28)
 - [x] 2026-11-28 **Phase 1: CLI 'sak wiki' Command Suite & Link Integrity Validator** `[SakJules]` — Implement `personas/sakthai/cli/wiki.py` with commands (`init`, `lint`, `sync`, `status`, `ingest`, `query`), register under `sak wiki`, synchronize across all 6 personas via `scripts/sync_personas.py`, enhance `scripts/sync_wiki.py` with `--lint` flag and broken link validation, and add comprehensive unit tests in `tests/test_cli_wiki.py` and `tests/test_sync_wiki.py`.

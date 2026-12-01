@@ -79,3 +79,6 @@ apps/*/.agents/
 # .github/workflows/mutation.yml on every run (copies personas/, tests/,
 # pyproject.toml, uv.lock with mutations applied). Never tracked.
 /mutants/
+
+# Generated evaluation artifacts
+evaluation_tasks/sakthai_eval/evaluation_report.json

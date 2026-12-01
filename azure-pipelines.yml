@@ -1,0 +1,74 @@
+# Build the container image, scan it with Docker Scout, then push it to
+# Docker Hub on every push to main. The scan runs before the push so an image
+# with critical or high CVEs never reaches the registry. Pull request
+# validations build and scan only; they never push.
+#
+# Required pipeline variables:
+#   DOCKER_HUB_USER  Docker Hub username (plain variable)
+#   DOCKER_HUB_PAT   Docker Hub access token (mark as secret, never log it)
+#
+# Required service connection:
+#   dockerhub-sakthai  Docker Registry service connection pointing at
+#                      https://index.docker.io/v1/ (Project settings >
+#                      Service connections). Rename it here if you use
+#                      another connection name.
+
+trigger:
+  - main
+
+resources:
+  - repo: self
+
+variables:
+  tag: "$(Build.BuildId)"
+  # Repository on Docker Hub, without the registry host.
+  imageRepository: "$(DOCKER_HUB_USER)/sakthai-sandbox"
+  dockerRegistryServiceConnection: "dockerhub-sakthai"
+  scoutVersion: "1.30.0"
+
+stages:
+  - stage: Build
+    displayName: Build image
+    jobs:
+      - job: Build
+        displayName: Build
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - task: Docker@2
+            displayName: Build an image
+            inputs:
+              command: build
+              dockerfile: "$(Build.SourcesDirectory)/Dockerfile"
+              repository: $(imageRepository)
+              tags: |
+                $(tag)
+                latest
+          - task: CmdLine@2
+            displayName: Find CVEs on image
+            inputs:
+              script: |
+                set -euo pipefail
+                # Install a pinned Docker Scout release and verify its checksum.
+                base="https://github.com/docker/scout-cli/releases/download/v$(scoutVersion)"
+                archive="docker-scout_$(scoutVersion)_linux_amd64.tar.gz"
+                curl -sSfL -o "/tmp/${archive}" "${base}/${archive}"
+                curl -sSfL -o /tmp/scout-checksums.txt "${base}/docker-scout_$(scoutVersion)_checksums.txt"
+                (cd /tmp && grep " ${archive}$" scout-checksums.txt | sha256sum -c -)
+                tar -xzf "/tmp/${archive}" -C /tmp docker-scout
+                chmod 0755 /tmp/docker-scout
+                # Login to Docker Hub required for Docker Scout CLI
+                echo "$(DOCKER_HUB_PAT)" | docker login -u "$(DOCKER_HUB_USER)" --password-stdin
+                # Fail the pipeline when critical or high CVEs are detected
+                /tmp/docker-scout cves "$(imageRepository):$(tag)" --exit-code --only-severity critical,high
+          - task: Docker@2
+            displayName: Push image to Docker Hub
+            # PR validations must never publish an unmerged image.
+            condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+            inputs:
+              command: push
+              containerRegistry: $(dockerRegistryServiceConnection)
+              repository: $(imageRepository)
+              tags: |
+                $(tag)
+                latest
