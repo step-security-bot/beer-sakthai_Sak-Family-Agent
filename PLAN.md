@@ -412,6 +412,10 @@ All completed historical tasks (`✅ Done` / `[x]`) have been removed from the a
 - [x] 2026-11-29 **Phase 2: Docker Build Cloud Integration** `[SakJules]` — Add Docker Build Cloud job (`docker`) to `ci.yml` and synchronize endpoint `sakthai001/sak-family-agent` in `build.yml` with strict SHA pinning, Harden-Runner egress monitoring, and cache/registry output logic.
 - [x] 2026-11-29 **Phase 3: Verification & PR Delivery** `[SakJules]` — Verify `make lint`, `python3 scripts/audit_repo_security.py`, `pytest`, and push fix to PR #2135 without auto-merge.
 
+### 33. Weekly Maintenance Backlog & Milestone Reporting (2026-12-01)
+- [x] 2026-12-01 **Phase 1: Review Active Backlog & Add Weekly Reporting** — Summarize unchecked PLAN.md tasks and open GitHub milestones in the scheduled maintenance workflow; verify focused tests and workflow syntax.
+- [x] 2026-12-01 **Phase 2: Preserve Milestone Fetch Failures** — Distinguish an unavailable GitHub milestones response from a successful response with no open milestones.
+
 ## 📋 Sub-Plans
 
 | Plan | Location | Status |

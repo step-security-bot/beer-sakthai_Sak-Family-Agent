@@ -40,7 +40,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-      issues: write
+      issues: read
     timeout-minutes: 25
     steps:
       - name: Harden Runner
@@ -106,6 +106,19 @@ jobs:
         run: |
           uv run sakthai team gh security
 
+      - name: Fetch Open GitHub Milestones
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          if ! gh api --paginate --slurp \
+            "repos/${REPOSITORY}/milestones?state=open&per_page=100" \
+            > "$RUNNER_TEMP/open-milestones.json"; then
+            echo "null" > "$RUNNER_TEMP/open-milestones.json"
+            echo "::warning::Could not fetch open GitHub milestones"
+          fi
+
       - name: Publish Step Summary
         if: always()
         env:
@@ -116,11 +129,21 @@ jobs:
         run: |
           {
             echo "### 🛡️ Weekly House of Sak Maintenance & Security Report"
-            echo "Completed weekly scheduled maintenance and fleet health evaluation."
+            echo "Captured maintenance checks and backlog status for this run."
             if [ "$JOB_STATUS" = "success" ]; then
-              echo "- **Fleet Status:** 100% Grade A+ (All checks passed)"
+              echo "- **Maintenance status:** All requested maintenance steps completed."
             else
-              echo "- **Fleet Status:** Attention Needed (One or more tasks failed)"
+              echo "- **Maintenance status:** Attention needed; one or more tasks failed."
             fi
             echo "- **Run URL:** [View Run]($SERVER_URL/$REPOSITORY/actions/runs/$RUN_ID)"
           } >> "$GITHUB_STEP_SUMMARY"
+          if [ -f scripts/weekly_maintenance_report.py ] \
+            && [ -f "$RUNNER_TEMP/open-milestones.json" ]; then
+            python3 scripts/weekly_maintenance_report.py \
+              --plan "$GITHUB_WORKSPACE/PLAN.md" \
+              --milestones "$RUNNER_TEMP/open-milestones.json" \
+              >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Backlog snapshot unavailable because repository checkout failed." \
+              >> "$GITHUB_STEP_SUMMARY"
+          fi
