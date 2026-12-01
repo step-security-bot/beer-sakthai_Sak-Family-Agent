@@ -11,8 +11,11 @@ on:
 permissions:
   contents: read
 
+# Distinct prefix: GitHub compares concurrency groups case-insensitively, so
+# `${{ github.workflow }}` = "ci" collided with ci.yml's "ci-${{ github.ref }}"
+# group on main and the two workflows cancelled each other.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: docker-build-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
