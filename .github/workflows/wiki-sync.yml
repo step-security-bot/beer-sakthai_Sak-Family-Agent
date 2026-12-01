@@ -36,16 +36,20 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Install dependencies
+        run: uv sync --locked --all-extras
 
       - name: Prepare Wiki Documentation Structure
         run: |
           mkdir -p build/wiki
-          python scripts/sync_wiki.py --docs-dir docs --lint
-          python scripts/sync_wiki.py --docs-dir docs --wiki-dir build/wiki
+          uv run --locked python scripts/sync_wiki.py --docs-dir docs --lint
+          uv run --locked python scripts/sync_wiki.py --docs-dir docs --wiki-dir build/wiki
 
       - name: Check if Wiki is initialized
         id: check_wiki

@@ -12,7 +12,7 @@ if "sakthai" not in sys.modules:
     try:
         import sakthai  # noqa: F401
     except ImportError:
-        sys.path.insert(0, str(REPO_ROOT / "personas" / "sakthai"))
+        sys.path.insert(0, str(REPO_ROOT / "personas"))
 
 from sakthai.cli.wiki import (  # noqa: E402
     generate_sidebar,
