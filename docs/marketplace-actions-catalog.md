@@ -108,7 +108,6 @@ To prevent supply-chain attacks (such as tag mutation, compromised upstream acco
 | **Python Lint Code Scanning** | [`advanced-security/python-lint-code-scanning-action`](https://github.com/advanced-security/python-lint-code-scanning-action) | `v1.1.3` | `7ebf81c5860ee4d41849872bc2f95b4243c8dc28` | `contents: read`, `security-events: write` | Multi-linter and type checker for Python with SARIF upload to Code Scanning |
 | **Add Reviewers to GitHub PR** | [`crxqhuinvaiuoznzedkh/actions-add-reviewers`](https://github.com/crxqhuinvaiuoznzedkh/actions-add-reviewers) | `v1.1.0` | `31c8c487b1642f4b7cad9556bf9b759882b57914` | `contents: read`, `pull-requests: write` | Automatically assigns reviewers to pull requests with self-author omission and re-request controls |
 | **Dependency Review** | [`actions/dependency-review-action`](https://github.com/actions/dependency-review-action) | `v5.0.1` | `bbc44d14a204704ccc493733616cd1e93a0321ec` | `contents: read`, `pull-requests: write` | Prevents introduction of dependencies with known vulnerabilities or non-compliant licenses |
-| **npm Audit Action** | [`oke-py/npm-audit-action`](https://github.com/oke-py/npm-audit-action) | `v5.5.2` | `da53d502b06a0bc95f9ce3c0ebab0c4c713fae4a` | `contents: read`, `issues: write`, `pull-requests: write` | Runs `npm audit` against npm lockfiles with GHSA exclusion, PR comment reporting, and auto-resolution |
 | **GitHub Code Review Assistant** | [`mlaplante/githubprreviewhelperextension`](https://github.com/mlaplante/githubprreviewhelperextension) | `v1.4.0` | `84c713e117ecfb6fa835075bf23f5dc48d6d657b` | `contents: read`, `pull-requests: write`, `issues: write` | Automated static analysis on pull requests with security rules, false-positive filtering, and inline review comments |
 | **Playwright CI Debugger** | [`sentinelqa-dev/playwright-ci-debugger`](https://github.com/sentinelqa-dev/playwright-ci-debugger) | `v1.2.0` | `bab033ef5aa646071e0f6bae2a9ca927e14ddbf8` | `contents: read` | Debugs Playwright CI test failures with AI root-cause summaries, unified artifacts, and hosted reports |
 | **Artifact Attestations** | [`actions/attest`](https://github.com/actions/attest) | `v4.2.2` | `1e69f48acb82d1966a394da916b4c1698aa569d6` | `id-token: write`, `attestations: write`, `contents: read` | Generates cryptographically verifiable Sigstore build provenance, SBOM, and custom attestations for workflow artifacts |
@@ -243,7 +242,6 @@ graph TD
     ActionChoice -->|Gitbot Config| GitbotConfig[drengskapur/gitbot-config]
     ActionChoice -->|Add Reviewers| AddReviewersPR[crxqhuinvaiuoznzedkh/actions-add-reviewers]
     ActionChoice -->|Dependency Review| DepReview[actions/dependency-review-action]
-    ActionChoice -->|npm Audit| NpmAudit[oke-py/npm-audit-action]
     ActionChoice -->|Setup Agent Skills| SetupSkills[devantler-tech/setup-agent-skills-action]
     ActionChoice -->|Setup Copilot CLI| SetupCopilot[mvkaran/setup-copilot-cli]
     ActionChoice -->|Copilot CLI| CopilotCLI[austenstone/copilot-cli]
@@ -1511,23 +1509,13 @@ Scans dependency manifest changes in pull requests and blocks newly introduced h
     comment-summary-in-pr: on-failure
 ```
 
-### 3.109 npm Audit Action ([`.github/workflows/npm-audit.yml`](../.github/workflows/npm-audit.yml))
-Audits npm dependencies in `apps/sak_agent_dashboard` with GHSA exclusion (`GHSA-fc5q-39xc-vjpf`) and Markdown pull request comment reporting:
+### 3.109 npm Audit ([`.github/workflows/npm-audit.yml`](../.github/workflows/npm-audit.yml))
+Audits npm dependencies in `apps/sak_agent_dashboard` with `npm audit --audit-level=high --omit=dev`. The root `package.json` is an npm workspace root without a lockfile, so the step passes `--workspaces=false` to audit the app's own lockfile instead of walking up to the workspace root:
 
 ```yaml
-- name: Run npm audit action
-  uses: oke-py/npm-audit-action@da53d502b06a0bc95f9ce3c0ebab0c4c713fae4a # v5.5.2
-  with:
-    github_token: ${{ secrets.GITHUB_TOKEN }}
-    working_directory: "apps/sak_agent_dashboard"
-    audit_level: "high"
-    production_flag: "true"
-    ignore_ghsas: "GHSA-fc5q-39xc-vjpf"
-    create_issues: "false"
-    create_pr_comments: "true"
-    resolve_pr_comments: "true"
-    report_format: "markdown"
-    fail_on_vulnerabilities: "true"
+- name: Run npm audit
+  working-directory: apps/sak_agent_dashboard
+  run: npm audit --audit-level=high --omit=dev --workspaces=false
 ```
 
 ### 3.110 GitHub Code Review Assistant ([`.github/workflows/github-code-review-assistant.yml`](../.github/workflows/github-code-review-assistant.yml))

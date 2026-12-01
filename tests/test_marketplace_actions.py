@@ -110,7 +110,6 @@ PINNED_ACTIONS = {
     "drengskapur/gitbot-config": "00aecab0a790b146951f9e0c48f564eaf26a9df6",
     "crxqhuinvaiuoznzedkh/actions-add-reviewers": "31c8c487b1642f4b7cad9556bf9b759882b57914",
     "actions/dependency-review-action": "bbc44d14a204704ccc493733616cd1e93a0321ec",
-    "oke-py/npm-audit-action": "da53d502b06a0bc95f9ce3c0ebab0c4c713fae4a",
     "mlaplante/githubprreviewhelperextension": "84c713e117ecfb6fa835075bf23f5dc48d6d657b",
     "actions/attest": "1e69f48acb82d1966a394da916b4c1698aa569d6",
     "reviewdog/action-suggester": "fd22a83b1ebc13fd8aee5d57b06793fce6f20fb9",
