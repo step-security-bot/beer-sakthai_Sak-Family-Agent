@@ -30,6 +30,10 @@ jobs:
       - name: Checkout PR branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Check out the branch, not the detached PR merge ref: the action
+          # pushes with `git push origin HEAD:<branch>` and fails on a detached
+          # HEAD ("destination you provided is not a full refname").
+          ref: ${{ github.head_ref || github.ref_name }}
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
           persist-credentials: false
@@ -51,6 +55,7 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.ref || 'main' }}
         run: |
           set -euo pipefail
+          git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
           project_dir=""
           while IFS= read -r changed_file; do
             case "$changed_file" in

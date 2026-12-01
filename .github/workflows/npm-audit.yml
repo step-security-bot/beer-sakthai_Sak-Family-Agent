@@ -44,16 +44,20 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Run npm audit action
-        uses: oke-py/npm-audit-action@da53d502b06a0bc95f9ce3c0ebab0c4c713fae4a # v5.5.2
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          working_directory: "apps/sak_agent_dashboard"
-          audit_level: "high"
-          production_flag: "true"
-          ignore_ghsas: "GHSA-fc5q-39xc-vjpf"
-          create_issues: "false"
-          create_pr_comments: "true"
-          resolve_pr_comments: "true"
-          report_format: "markdown"
-          fail_on_vulnerabilities: "true"
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: apps/sak_agent_dashboard/package-lock.json
+
+      - name: Install dependencies
+        working-directory: apps/sak_agent_dashboard
+        run: npm ci --ignore-scripts --no-audit --no-fund --workspaces=false
+
+      # The root package.json declares `workspaces: ["apps/*"]` but the only
+      # lockfile lives in apps/sak_agent_dashboard. `--workspaces=false` keeps
+      # npm from walking up to the workspace root and failing with ENOLOCK.
+      - name: Run npm audit
+        working-directory: apps/sak_agent_dashboard
+        run: npm audit --audit-level=high --omit=dev --workspaces=false
