@@ -1,78 +1,130 @@
-"""Bench runner and scorer for sakthai-bench-v3 (eval_results YAML output)."""
+"""Run tool-calling benchmarks against a local Hugging Face Transformers model."""
 
 from __future__ import annotations
 
 import argparse
 import json
+from collections import Counter
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import yaml
 
 KNOWN_CATEGORIES = {
-    "simple",
-    "parallel",
-    "held_out",
-    "irrelevance_tools",
-    "irrelevance_no_tools",
-    "multi_turn",
-    "irrelevance",
+    "simple", "parallel", "held_out", "irrelevance_tools", "irrelevance_no_tools",
+    "multi_turn", "irrelevance",
 }
 
 
-def parse_tool_calls(text: str) -> list[dict]:
-    calls: list[dict] = []
-    depth = 0
-    start = -1
-    for i, ch in enumerate(text):
-        if ch == "{":
-            if depth == 0:
-                start = i
-            depth += 1
-        elif ch == "}":
-            depth -= 1
-            if depth == 0 and start >= 0:
-                chunk = text[start : i + 1]
-                start = -1
+def parse_tool_calls(text: str) -> list[dict[str, Any]]:
+    """Extract tool-call JSON from ChatML/XML wrappers and common function-call forms."""
+    calls: list[dict[str, Any]] = []
+    decoder = json.JSONDecoder()
+    index = 0
+    while index < len(text):
+        if text[index] != "{":
+            index += 1
+            continue
+        try:
+            obj, end = decoder.raw_decode(text[index:])
+        except json.JSONDecodeError:
+            index += 1
+            continue
+        index += end
+        if not isinstance(obj, dict):
+            continue
+        if isinstance(obj.get("name"), str):
+            args = obj.get("arguments", {})
+            if isinstance(args, str):
                 try:
-                    obj = json.loads(chunk)
+                    args = json.loads(args)
                 except json.JSONDecodeError:
                     continue
-                if (
-                    isinstance(obj, dict)
-                    and isinstance(obj.get("name"), str)
-                    and isinstance(obj.get("arguments"), dict)
-                ):
-                    calls.append({"name": obj["name"], "arguments": obj["arguments"]})
-                elif isinstance(obj.get("function"), dict) and isinstance(
-                    obj["function"].get("name"), str
-                ):
-                    calls.append(
-                        {
-                            "name": obj["function"]["name"],
-                            "arguments": obj["function"].get("arguments", {}),
-                        }
-                    )
+            if isinstance(args, dict):
+                calls.append({"name": obj["name"], "arguments": args})
+        function = obj.get("function")
+        if isinstance(function, dict) and isinstance(function.get("name"), str):
+            args = function.get("arguments", {})
+            if isinstance(args, str):
+                try:
+                    args = json.loads(args)
+                except json.JSONDecodeError:
+                    continue
+            if isinstance(args, dict):
+                calls.append({"name": function["name"], "arguments": args})
     return calls
 
 
-def score_sample(predicted: str, expected: list[dict]) -> tuple[bool, bool]:
-    got = parse_tool_calls(predicted)
-    got_names = {c["name"] for c in got}
-    if expected and isinstance(expected[0], str):
-        selection = got_names == set(expected)
-        return selection, selection  # no argument specs in this dataset
-    expected_names = {e["name"] for e in expected}
-    selection = got_names == expected_names
-    if not selection:
-        return False, False
-    by_name = {c["name"]: c["arguments"] for c in got}
-    for exp in expected:
-        args = by_name.get(exp["name"], {})
-        if any(args.get(k) != v for k, v in exp.get("arguments", {}).items()):
-            return True, False
-    return True, True
+def validate_arguments(arguments: dict[str, Any], schema: dict[str, Any]) -> bool:
+    properties = schema.get("properties", {}) if isinstance(schema, dict) else {}
+    required = schema.get("required", []) if isinstance(schema, dict) else []
+    if not isinstance(properties, dict) or not isinstance(required, list):
+        return False
+    if any(key not in arguments for key in required):
+        return False
+    for key, value in arguments.items():
+        prop = properties.get(key)
+        if prop is None:
+            if schema.get("additionalProperties", True) is False:
+                return False
+            continue
+        kind = prop.get("type") if isinstance(prop, dict) else None
+        if kind == "string" and not isinstance(value, str):
+            return False
+        if kind == "boolean" and not isinstance(value, bool):
+            return False
+        if kind == "integer" and (not isinstance(value, int) or isinstance(value, bool)):
+            return False
+        if kind == "number" and (not isinstance(value, (int, float)) or isinstance(value, bool)):
+            return False
+        if kind == "object" and not isinstance(value, dict):
+            return False
+        if kind == "array" and not isinstance(value, list):
+            return False
+        if "enum" in prop and value not in prop["enum"]:
+            return False
+    return True
+
+
+def score_details(predicted: str, expected: list[dict] | list[str], tools: list[dict] | None = None) -> dict[str, Any]:
+    calls = parse_tool_calls(predicted)
+    expected_names = [item if isinstance(item, str) else item["name"] for item in expected]
+    got_names = [call["name"] for call in calls]
+    selection = Counter(got_names) == Counter(expected_names)
+    expected_by_name = {item if isinstance(item, str) else item["name"]: item for item in expected}
+    schemas = {}
+    for tool in tools or []:
+        if isinstance(tool.get("function"), dict):
+            function = tool["function"]
+            schemas[function.get("name")] = function.get("parameters", {})
+        else:
+            schemas[tool.get("name")] = tool.get("parameters", {})
+    arguments_correct = selection
+    schema_valid = selection
+    call_by_name = {call["name"]: call["arguments"] for call in calls}
+    for name, item in expected_by_name.items():
+        args = call_by_name.get(name, {})
+        if isinstance(item, dict) and any(args.get(key) != value for key, value in item.get("arguments", {}).items()):
+            arguments_correct = False
+        if name in schemas and not validate_arguments(args, schemas[name]):
+            schema_valid = False
+    strict = selection and arguments_correct and schema_valid
+    return {
+        "selection": selection,
+        "arguments": arguments_correct,
+        "schema_valid": schema_valid,
+        "strict": strict,
+        "predicted_tools": got_names,
+        "parse_success": bool(calls) or not expected,
+    }
+
+
+def score_sample(predicted: str, expected: list[dict] | list[str]) -> tuple[bool, bool]:
+    """Compatibility helper returning tool selection and expected-argument matches."""
+    result = score_details(predicted, expected)
+    return result["selection"], result["arguments"]
 
 
 def _pct(ok: int, total: int) -> float:
@@ -80,42 +132,35 @@ def _pct(ok: int, total: int) -> float:
 
 
 def aggregate(results: list[dict]) -> dict:
-    categories: dict[str, dict] = {}
+    categories: dict[str, list[dict]] = {}
     unknown = 0
     for row in results:
-        cat = row["category"]
-        if cat not in KNOWN_CATEGORIES:
+        category = row["category"]
+        if category not in KNOWN_CATEGORIES:
             unknown += 1
             continue
-        entry = categories.setdefault(
-            cat, {"count": 0, "selection": 0, "arguments": 0, "strict": 0}
-        )
-        entry["count"] += 1
-        entry["selection"] += int(row["selection"])
-        entry["arguments"] += int(row["arguments"])
-        entry["strict"] += int(row["selection"] and row["arguments"])
-    total = sum(e["count"] for e in categories.values())
-    strict_total = sum(e["strict"] for e in categories.values())
-    cats_out = {
-        cat: {
-            "count": e["count"],
-            "selection": _pct(e["selection"], e["count"]),
-            "arguments": _pct(e["arguments"], e["count"]),
-            "strict": _pct(e["strict"], e["count"]),
+        categories.setdefault(category, []).append(row)
+    total_rows = [row for values in categories.values() for row in values]
+
+    def metrics(rows: list[dict]) -> dict[str, Any]:
+        n = len(rows)
+        return {
+            "count": n,
+            "selection": _pct(sum(bool(row.get("selection")) for row in rows), n),
+            "arguments": _pct(sum(bool(row.get("arguments")) for row in rows), n),
+            "schema_valid": _pct(sum(bool(row.get("schema_valid", True)) for row in rows), n),
+            "strict": _pct(sum(bool(row.get("strict", row.get("selection") and row.get("arguments"))) for row in rows), n),
+            "parse_success": _pct(sum(bool(row.get("parse_success", True)) for row in rows), n),
         }
-        for cat, e in categories.items()
+
+    return {
+        "overall": metrics(total_rows),
+        "categories": {category: metrics(rows) for category, rows in sorted(categories.items())},
+        "unknown_count": unknown,
     }
-    overall = {
-        "selection": _pct(sum(e["selection"] for e in categories.values()), total),
-        "arguments": _pct(sum(e["arguments"] for e in categories.values()), total),
-        "strict": _pct(strict_total, total),
-    }
-    return {"overall": overall, "categories": cats_out, "unknown_count": unknown}
 
 
-def render_yaml(
-    aggregate: dict, model: str, benchmark: str, run_id: str, status: str, summary: str
-) -> str:
+def render_yaml(aggregate: dict, model: str, benchmark: str, run_id: str, status: str, summary: str) -> str:
     doc = {
         "backend": "run_bench",
         "benchmark_id": f"hf-benchmark-run-{run_id}",
@@ -134,63 +179,100 @@ def run_bench(rows: list[dict], predict: Callable[[list[dict], list[dict]], str]
     results = []
     for row in rows:
         predicted = predict(row.get("messages", []), row.get("tools", []))
-        selection, arguments = score_sample(predicted, row.get("expected_tools", []))
-        results.append(
-            {
-                "category": row.get("category", "unknown"),
-                "selection": selection,
-                "arguments": arguments,
-            }
-        )
+        expected = row.get("expected_tools", row.get("expected", []))
+        score = score_details(predicted, expected, row.get("tools", []))
+        results.append({"category": row.get("category", "unknown"), **score})
     return results
+
+
+class TransformersPredictor:
+    """Lazy local model loader; requires `torch` and `transformers` installed."""
+
+    def __init__(self, model_id: str, *, device: str = "auto", max_new_tokens: int = 256, trust_remote_code: bool = False):
+        self.model_id = model_id
+        self.device = device
+        self.max_new_tokens = max_new_tokens
+        self.trust_remote_code = trust_remote_code
+        self.tokenizer = None
+        self.model = None
+
+    def _load(self) -> None:
+        if self.model is not None:
+            return
+        try:
+            import torch
+            from transformers import AutoModelForCausalLM, AutoTokenizer
+        except ImportError as exc:
+            raise RuntimeError("Install torch and transformers to run local model inference") from exc
+        self.tokenizer = AutoTokenizer.from_pretrained(self.model_id, trust_remote_code=self.trust_remote_code)
+        kwargs: dict[str, Any] = {"trust_remote_code": self.trust_remote_code}
+        if self.device == "auto":
+            kwargs["device_map"] = "auto"
+        self.model = AutoModelForCausalLM.from_pretrained(self.model_id, **kwargs)
+        if self.device != "auto":
+            self.model.to(self.device)
+        self.model.eval()
+        self._torch = torch
+
+    def __call__(self, messages: list[dict], tools: list[dict]) -> str:
+        self._load()
+        assert self.tokenizer is not None and self.model is not None
+        try:
+            prompt = self.tokenizer.apply_chat_template(
+                messages, tools=tools or None, tokenize=False, add_generation_prompt=True
+            )
+        except TypeError:
+            prompt = self.tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+        inputs = self.tokenizer(prompt, return_tensors="pt")
+        device = next(self.model.parameters()).device
+        inputs = {key: value.to(device) for key, value in inputs.items()}
+        with self._torch.inference_mode():
+            output = self.model.generate(**inputs, max_new_tokens=self.max_new_tokens, do_sample=False)
+        generated = output[0, inputs["input_ids"].shape[-1]:]
+        return self.tokenizer.decode(generated, skip_special_tokens=False)
 
 
 def _load_rows(path: Path) -> list[dict]:
     rows = []
-    for line in path.read_text().splitlines():
+    for line_no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         if line.strip():
-            rows.append(json.loads(line))
+            try:
+                value = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"{path}:{line_no}: invalid JSON") from exc
+            if not isinstance(value, dict):
+                raise ValueError(f"{path}:{line_no}: row must be an object")
+            rows.append(value)
     return rows
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Run sakthai bench eval and emit eval_results YAML"
-    )
-    parser.add_argument("--dataset", type=Path, required=True, help="path to bench JSONL")
-    parser.add_argument("--model", required=True)
-    parser.add_argument("--smoke", type=int, default=0, help="limit to N rows")
+    parser = argparse.ArgumentParser(description="Run a local Transformers tool-calling benchmark")
+    parser.add_argument("--dataset", type=Path, required=True, help="Benchmark JSONL with expected_tools labels")
+    parser.add_argument("--model", required=True, help="Hugging Face model ID or local model directory")
+    parser.add_argument("--device", default="auto", help="auto, cpu, cuda, or a torch device")
+    parser.add_argument("--max-new-tokens", type=int, default=256)
+    parser.add_argument("--trust-remote-code", action="store_true")
+    parser.add_argument("--smoke", type=int, default=0, help="Limit to N rows; 0 runs all rows")
     parser.add_argument("--out", type=Path, default=Path("benchmark-result.yaml"))
     parser.add_argument("--run-id", default=datetime.now(UTC).strftime("%Y%m%d_%H%M%S"))
-    parser.add_argument(
-        "--publish", action="store_true", help="upload YAML to Nanthasit/eval_results"
-    )
     args = parser.parse_args()
-
-    def predict(messages: list[dict], tools: list[dict]) -> str:
-        try:
-            import transformers  # noqa: F401
-        except ImportError as exc:
-            raise RuntimeError("transformers not installed; cannot run a real model") from exc
-        raise NotImplementedError("real inference dispatch is run-time only (see runbook)")
-
+    if args.smoke < 0 or args.max_new_tokens < 1:
+        parser.error("--smoke must be nonnegative and --max-new-tokens must be positive")
     rows = _load_rows(args.dataset)
     if args.smoke:
-        rows = rows[: args.smoke]
-    results = run_bench(rows, predict)
-    agg = aggregate(results)
-    text = render_yaml(
-        agg,
-        model=args.model,
-        benchmark=args.dataset.stem,
-        run_id=args.run_id,
-        status="completed",
-        summary=f"{len(results)} samples",
-    )
-    args.out.write_text(text)
+        rows = rows[:args.smoke]
+    if not rows:
+        parser.error("benchmark dataset is empty")
+    predictor = TransformersPredictor(args.model, device=args.device,
+        max_new_tokens=args.max_new_tokens, trust_remote_code=args.trust_remote_code)
+    results = run_bench(rows, predictor)
+    scores = aggregate(results)
+    text = render_yaml(scores, args.model, args.dataset.stem, args.run_id,
+        "completed", f"{len(results)} samples")
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(text, encoding="utf-8")
     print(text)
-    if args.publish:
-        raise NotImplementedError("publish dispatch is run-time only (see runbook)")
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@
  */
 
 import { spawn } from "node:child_process";
+import { timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -44,6 +45,37 @@ interface RunnerRequestBody {
 
 let cachedRepoRoot: string | null = null;
 
+function tokenMatches(candidate: string, expected: string): boolean {
+  const left = Buffer.from(candidate, "utf8");
+  const right = Buffer.from(expected, "utf8");
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+function runnerEnvironment(): NodeJS.ProcessEnv {
+  const allowed = new Set([
+    "HOME",
+    "PATH",
+    "LANG",
+    "LC_ALL",
+    "PYTHONPATH",
+    "PYTHONUNBUFFERED",
+    "SAKTHAI_HOME",
+    "SAKTHAI_API_URL",
+    "SAKTHAI_API_TOKEN",
+    "SAKTHAI_GATEWAY_URL",
+    "SAKTHAI_GATEWAY_TOKEN",
+    "ANTHROPIC_API_KEY",
+    "GOOGLE_API_KEY",
+    "GEMINI_API_KEY",
+    "OPENAI_API_KEY",
+    "HF_TOKEN",
+    "OLLAMA_HOST",
+  ]);
+  return Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => allowed.has(key)),
+  ) as NodeJS.ProcessEnv;
+}
+
 async function findRepoRoot(): Promise<string> {
   if (cachedRepoRoot) return cachedRepoRoot;
   let curr = process.cwd();
@@ -69,15 +101,19 @@ export async function POST(request: Request): Promise<Response> {
     process.env.SAKTHAI_RUNNER_SECRET ||
     process.env.SAKTHAI_RUNNER_TOKEN ||
     process.env.SAKTHAI_API_TOKEN;
-  if (authSecret) {
-    const authHeader = request.headers.get("authorization") || "";
-    const token = authHeader.replace(/^Bearer\s+/i, "").trim();
-    if (token !== authSecret) {
-      return Response.json(
-        { error: "Unauthorized: Missing or invalid runner authorization token." },
-        { status: 401 }
-      );
-    }
+  if (!authSecret) {
+    return Response.json(
+      { error: "Runner authentication is not configured." },
+      { status: 503 },
+    );
+  }
+  const authHeader = request.headers.get("authorization") || "";
+  const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+  if (!tokenMatches(token, authSecret)) {
+    return Response.json(
+      { error: "Unauthorized: Missing or invalid runner authorization token." },
+      { status: 401 },
+    );
   }
 
   let body: RunnerRequestBody;
@@ -191,10 +227,7 @@ export async function POST(request: Request): Promise<Response> {
       try {
         child = spawn("uv", args, {
           cwd: repoRoot,
-          env: {
-            ...process.env,
-            PYTHONUNBUFFERED: "1",
-          },
+          env: { ...runnerEnvironment(), PYTHONUNBUFFERED: "1" },
           shell: false,
         });
 

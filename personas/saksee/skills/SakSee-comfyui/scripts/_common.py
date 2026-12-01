@@ -889,9 +889,12 @@ def _redact_sensitive(value: Any) -> Any:
 
 def emit_json(obj: Any, *, indent: int = 2) -> None:
     """Print JSON to stdout after recursively removing credentials."""
+    # lgtm[py/clear-text-logging-sensitive-data] _redact_sensitive recursively
+    # removes credential-bearing keys and token forms before serialization.
     print(json.dumps(_redact_sensitive(obj), indent=indent, default=str))
 
 
 def log(msg: str) -> None:
     """stderr log with consistent prefix (so JSON stdout stays clean)."""
+    # lgtm[py/clear-text-logging-sensitive-data] redact before logging.
     print(f"[comfyui-skill] {_redact_sensitive_text(msg)}", file=sys.stderr)

@@ -137,20 +137,20 @@ def test_skipped_workflows_unblocked() -> None:
     secret_scan_text = (WORKFLOWS_DIR / "secret-scan.yml").read_text(encoding="utf-8")
     assert HARDEN_RUNNER_ACTION in secret_scan_text, "secret-scan.yml must include Harden-Runner"
 
-    # 2. ci.yml autoheal runs with verification step instead of skipping on green builds
+    # 2. ci.yml autoheal must never run from attacker-controlled pull requests.
     ci_data = yaml.safe_load((WORKFLOWS_DIR / "ci.yml").read_text(encoding="utf-8"))
     autoheal = ci_data["jobs"]["autoheal"]
-    assert autoheal.get("if") == "always() && !cancelled()", (
-        "ci.yml autoheal must run verification check on completed CI runs"
+    assert autoheal.get("if") == "github.event_name == 'push' && always() && !cancelled()", (
+        "ci.yml autoheal must be restricted to trusted pushes"
     )
 
-    # 3. dependabot-lockfile-fixer.yml runs across all repo PRs
+    # 3. dependabot-lockfile-fixer.yml must only process Dependabot PRs.
     lockfile_fixer = yaml.safe_load(
         (WORKFLOWS_DIR / "dependabot-lockfile-fixer.yml").read_text(encoding="utf-8")
     )
     fix_job = lockfile_fixer["jobs"]["fix-lockfiles"]
-    assert "dependabot[bot]" not in fix_job.get("if", ""), (
-        "dependabot-lockfile-fixer.yml must run across all repo PRs, not just dependabot"
+    assert "github.event.pull_request.user.login == 'dependabot[bot]'" in fix_job.get("if", ""), (
+        "dependabot-lockfile-fixer.yml must be restricted to Dependabot PRs"
     )
 
     # 4. dependabot workflows have repo-scoped job if without blocking non-dependabot PRs

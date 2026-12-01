@@ -430,7 +430,7 @@ def test_every_builtin_tool_advertises_annotations(store: MemoryStore) -> None:
             "send_outlook_mail",
             {
                 "readOnlyHint": False,
-                "destructiveHint": False,
+                "destructiveHint": True,
                 "idempotentHint": False,
                 "openWorldHint": True,
             },

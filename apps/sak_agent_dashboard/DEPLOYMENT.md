@@ -59,6 +59,11 @@ For live data, set both in **Project Settings → Environment Variables**:
 | `SAKTHAI_API_URL` | Base URL of a reachable `sakthai web serve` |
 | `SAKTHAI_API_TOKEN` | Bearer token from `sakthai web setup` |
 
+Set `SAKTHAI_DASHBOARD_TOKEN` too. Every `/api/*` route except `/api/health`
+requires this token in `Authorization: Bearer ...` or the
+`sakthai_dashboard_token` cookie. Put deployment protection or an equivalent
+identity-aware proxy in front of public deployments.
+
 And one more, only once a custom domain is in front of the deployment:
 
 | Variable | Value |
@@ -81,11 +86,8 @@ public bind on a whim.
   (`serverExternalPackages` in `next.config.mjs`). It is only ever imported by
   `LocalFsSource`, behind a dynamic `import()`, so a hosted deploy that never
   reaches the local source never loads it.
-- The app is read-only. It has no mutating routes, no auth of its own, and no
-  session state — anyone who can reach the deployment can read whatever the
-  configured source returns. If that source is a live agent, put the
-  deployment behind Vercel's [deployment
-  protection](https://vercel.com/docs/deployment-protection).
+- Dashboard API routes require `SAKTHAI_DASHBOARD_TOKEN`; `/api/health` remains
+  public for uptime monitors. Deployment protection is still recommended.
 - Crawlers are refused twice over. The page metadata carries
   `noindex, nofollow`, but that is only read once a crawler has fetched the
   page, and the `/api/*` routes have no HTML head to carry it at all — so

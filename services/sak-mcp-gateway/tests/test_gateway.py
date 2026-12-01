@@ -19,6 +19,7 @@ def test_client() -> TestClient:
         entra_required_scope="Sak.Read",
         public_host="mcp.example.com",
         mock_auth=True,
+        runtime_environment="test",
     )
     app = create_app(cfg)
     return TestClient(app)

@@ -324,6 +324,8 @@ function fetchAndEncode(url: string, timeout: number, redirectCount = 0): Promis
     }
 
     const client = parsedUrl.protocol === 'https:' ? https : http;
+    // lgtm[js/file-access-to-http] isSafeUrl rejects non-HTTP schemes and
+    // private/reserved literal addresses before this deliberate image fetch.
     const req = client.get(
       url,
       {

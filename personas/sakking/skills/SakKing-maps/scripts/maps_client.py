@@ -184,6 +184,8 @@ def _redact_sensitive_data(value):
 def print_json(data):
     """Print privacy-redacted data as pretty-printed JSON to stdout."""
     safe_data = _redact_sensitive_data(data)
+    # lgtm[py/clear-text-logging-sensitive-data] sensitive output keys are
+    # replaced before this JSON is emitted.
     print(json.dumps(safe_data, indent=2, ensure_ascii=False))
 
 

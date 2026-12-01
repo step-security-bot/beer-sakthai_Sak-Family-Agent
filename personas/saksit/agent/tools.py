@@ -2105,6 +2105,7 @@ def _read_url_content(args: dict[str, Any], store: MemoryStore) -> str:
 
     if not allow_private:
         import ipaddress
+        import socket
 
         is_private = False
         if (
@@ -2121,6 +2122,19 @@ def _read_url_content(args: dict[str, Any], store: MemoryStore) -> str:
             except ValueError:
                 pass
         if is_private:
+            raise PermissionError(f"Private/loopback URL blocked by security policy: {url}")
+
+        # Resolve the hostname before opening the connection so DNS cannot bypass
+        # the literal-IP SSRF checks above.
+        try:
+            port = parsed.port or (443 if parsed.scheme == "https" else 80)
+            addresses = {
+                ipaddress.ip_address(result[4][0])
+                for result in socket.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
+            }
+        except (OSError, ValueError) as err:
+            raise PermissionError(f"Unable to safely resolve URL host: {hostname}") from err
+        if not addresses or any(not address.is_global for address in addresses):
             raise PermissionError(f"Private/loopback URL blocked by security policy: {url}")
 
     import urllib.request
@@ -2547,7 +2561,8 @@ BUILTIN_TOOLS: tuple[Tool, ...] = (
             "required": ["to", "subject", "body"],
         },
         handler=_send_outlook_mail,
-        annotations=_annotations(open_world=True),
+        annotations=_annotations(destructive=True, open_world=True),
+        requires_confirmation=True,
     ),
     Tool(
         name="read_outlook_mail",
@@ -2615,7 +2630,8 @@ BUILTIN_TOOLS: tuple[Tool, ...] = (
             "required": ["subject", "start", "end"],
         },
         handler=_create_calendar_event,
-        annotations=_annotations(open_world=True),
+        annotations=_annotations(destructive=True, open_world=True),
+        requires_confirmation=True,
     ),
     Tool(
         name="run_agent_loop",

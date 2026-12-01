@@ -113,11 +113,12 @@ def stream_server() -> RuntimeGatewayServer:
 
 def test_server_stream_pipeline_get(stream_server: RuntimeGatewayServer) -> None:
     port = stream_server.port
-    url = (
-        f"http://127.0.0.1:{port}/v1/team/pipelines/stream"
-        "?pipeline=code-review&task=TestTask&token=stream-secret-token"
+    url = f"http://127.0.0.1:{port}/v1/team/pipelines/stream?pipeline=code-review&task=TestTask"
+    status, raw_resp, headers = _http_request(
+        url,
+        method="GET",
+        headers={"Authorization": "Bearer stream-secret-token"},
     )
-    status, raw_resp, headers = _http_request(url, method="GET")
     assert status == 200
     assert "text/event-stream" in headers.get("content-type", "")
     assert isinstance(raw_resp, str)

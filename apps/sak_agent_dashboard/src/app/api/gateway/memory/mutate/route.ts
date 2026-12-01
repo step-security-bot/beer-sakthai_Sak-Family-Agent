@@ -54,7 +54,7 @@ export async function DELETE(request: NextRequest) {
     const searchParams = request.nextUrl.searchParams;
     const id = searchParams.get("id");
     const persona = searchParams.get("persona") || "sakthai";
-    const confirmed = searchParams.get("confirmed") || "true";
+    const confirmed = searchParams.get("confirmed") || "false";
 
     let payload: Record<string, unknown> = { id, persona, confirmed: confirmed === "true" };
     try {

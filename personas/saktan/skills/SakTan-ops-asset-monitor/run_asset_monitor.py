@@ -46,6 +46,7 @@ def main():
     if not chat_id:
         print("❌ ERROR: TELEGRAM_CHAT_ID environment variable not set.", file=sys.stderr)
         sys.exit(1)
+        return
 
     try:
         with open(urls_file) as f:
@@ -53,6 +54,7 @@ def main():
     except FileNotFoundError:
         print(f"❌ ERROR: Configuration file not found at {urls_file}", file=sys.stderr)
         sys.exit(1)
+        return
 
     if not urls:
         print("No URLs to monitor. Exiting.", file=sys.stderr)

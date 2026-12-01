@@ -34,11 +34,11 @@ def test_mcp_v2_available() -> None:
 
 
 def test_google_dev_domains_constant() -> None:
-    assert "developer.chrome.com" in GOOGLE_DEV_DOMAINS
-    assert "web.dev" in GOOGLE_DEV_DOMAINS
-    assert "developers.google.com" in GOOGLE_DEV_DOMAINS
-    assert "antigravity.google" in GOOGLE_DEV_DOMAINS
-    assert "adk.dev" in GOOGLE_DEV_DOMAINS
+    assert any(domain == "developer.chrome.com" for domain in GOOGLE_DEV_DOMAINS)
+    assert any(domain == "web.dev" for domain in GOOGLE_DEV_DOMAINS)
+    assert any(domain == "developers.google.com" for domain in GOOGLE_DEV_DOMAINS)
+    assert any(domain == "antigravity.google" for domain in GOOGLE_DEV_DOMAINS)
+    assert any(domain == "adk.dev" for domain in GOOGLE_DEV_DOMAINS)
 
 
 def test_persona_default_mcp_servers_loadout(monkeypatch: pytest.MonkeyPatch) -> None:

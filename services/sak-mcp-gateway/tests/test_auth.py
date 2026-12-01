@@ -16,7 +16,19 @@ def test_config() -> GatewayConfig:
         entra_required_scope="Sak.Read",
         public_host="test.example.com",
         mock_auth=True,
+        runtime_environment="test",
     )
+
+
+def test_mock_auth_is_rejected_outside_test_or_development() -> None:
+    with pytest.raises(ValueError, match="MOCK_AUTH"):
+        GatewayConfig(
+            entra_tenant_id="test-tenant-id",
+            entra_audience="api://test-audience",
+            entra_required_scope="Sak.Read",
+            public_host="test.example.com",
+            mock_auth=True,
+        )
 
 
 @pytest.fixture

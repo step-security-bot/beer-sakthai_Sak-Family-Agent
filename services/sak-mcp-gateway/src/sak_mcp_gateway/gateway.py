@@ -105,7 +105,7 @@ def create_app(config: GatewayConfig | None = None) -> FastAPI:
                     }
                 )
             except Exception:
-                logger.exception("Error executing tool '%s'", tool_name)
+                logger.exception("Error executing MCP tool")
                 return JSONResponse(
                     content={
                         "jsonrpc": "2.0",

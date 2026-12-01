@@ -153,7 +153,7 @@ class _Handler(SimpleHTTPRequestHandler):
         return self.client_address[0]
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A003
-        logging.getLogger(__name__).info(format, *args)
+        logging.getLogger(__name__).info("HTTP request received")
 
     def _has_auth_attempt(self) -> bool:
         """True if the request contains any authentication credentials."""
@@ -256,7 +256,7 @@ class _Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:  # noqa: N802
-        logging.getLogger(__name__).info("GET request for path: %s", self.path)
+        logging.getLogger(__name__).info("GET request received")
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/") or "/"
 

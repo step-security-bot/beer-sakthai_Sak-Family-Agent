@@ -185,10 +185,8 @@ def test_local_live_smoke(tmp_path: Path) -> None:
                 model=model,
                 max_iterations=2,
             )
-        except Exception as exc:
-            pytest.skip(
-                f"Local provider execution failed (e.g. server not running or bad auth): {exc}"
-            )
+        except (ConnectionError, TimeoutError, OSError) as exc:
+            pytest.skip(f"Local provider unavailable: {exc}")
     finally:
         store.close()
     assert result.text.strip()

@@ -175,7 +175,7 @@ def test_sync_honours_a_custom_registry_url(
 
     monkeypatch.setattr(registry_mod, "sync", lambda **kw: 0)
     result = runner.invoke(main, ["mcp", "registry", "sync"])
-    assert "https://registry.internal" in result.output
+    assert result.output.startswith("Syncing https://registry.internal")
 
 
 # --- doctor ------------------------------------------------------------------

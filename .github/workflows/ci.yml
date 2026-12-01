@@ -107,7 +107,7 @@ jobs:
   # matrix has failed and is separately scoped to the permissions it requires.
   autoheal:
     name: AutoHeal-CI recovery
-    if: always() && !cancelled()
+    if: github.event_name == 'push' && always() && !cancelled()
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 15

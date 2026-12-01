@@ -17,6 +17,7 @@ class GatewayConfig:
     cors_origin: str | None = None
     request_timeout: float = 60.0
     rate_limit_per_minute: int = 120
+    max_request_body_bytes: int = 1_048_576
     default_persona: str = "sakthai"
     workspace_dir: Path | None = None
     hf_webhook_secret: str | None = None
@@ -29,6 +30,7 @@ def resolve_gateway_config(
     cors_origin: str | None = None,
     request_timeout: float | None = None,
     rate_limit_per_minute: int | None = None,
+    max_request_body_bytes: int | None = None,
     default_persona: str | None = None,
     workspace_dir: Path | None = None,
     hf_webhook_secret: str | None = None,
@@ -89,6 +91,9 @@ def resolve_gateway_config(
         cors_origin=resolved_cors,
         request_timeout=resolved_timeout,
         rate_limit_per_minute=rate_limit_per_minute if rate_limit_per_minute is not None else 120,
+        max_request_body_bytes=(
+            max_request_body_bytes if max_request_body_bytes is not None else 1_048_576
+        ),
         default_persona=resolved_default_persona,
         workspace_dir=workspace_dir,
         hf_webhook_secret=resolved_webhook_secret,

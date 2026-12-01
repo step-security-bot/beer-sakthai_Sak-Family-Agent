@@ -79,9 +79,19 @@ def get_role(role_name: str) -> dict | None:
 def trust_allows_sagemaker(role: dict) -> bool:
     """True if the trust policy lets sagemaker.amazonaws.com assume the role."""
     trust = role.get("AssumeRolePolicyDocument", {})
-    # Substring check over the serialized doc — matches the original shell helper
-    # and is robust to single/list Principal.Service shapes.
-    return "sagemaker.amazonaws.com" in json.dumps(trust)
+    statements = trust.get("Statement", []) if isinstance(trust, dict) else []
+    if isinstance(statements, dict):
+        statements = [statements]
+    for statement in statements:
+        if not isinstance(statement, dict):
+            continue
+        principal = statement.get("Principal", {})
+        services = principal.get("Service", []) if isinstance(principal, dict) else []
+        if isinstance(services, str):
+            services = [services]
+        if any(service == "sagemaker.amazonaws.com" for service in services):
+            return True
+    return False
 
 
 def validate_role(role_name: str, quiet: bool = False) -> str | None:

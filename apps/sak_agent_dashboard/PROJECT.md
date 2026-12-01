@@ -88,6 +88,7 @@ TypeScript and fails on a diff. Do not edit the generated file.
 | `SAKTHAI_DIR` | Deprecated alias for `SAKTHAI_HOME`. |
 | `SAKTHAI_API_URL` | Base URL of a running `sakthai web serve`. Set it to use `ApiSource`. |
 | `SAKTHAI_API_TOKEN` | Bearer token for that API, from `sakthai web setup`. |
+| `SAKTHAI_DASHBOARD_TOKEN` | Required token for dashboard API access, except `/api/health`. |
 
 ## Routes
 

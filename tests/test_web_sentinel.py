@@ -97,7 +97,10 @@ class TestWebSentinel(unittest.TestCase):
         mock_response.__enter__.return_value = mock_response
 
         store = MagicMock(spec=MemoryStore)
-        with patch("urllib.request.urlopen", return_value=mock_response):
+        with (
+            patch("socket.getaddrinfo", return_value=[(2, 1, 6, "", ("93.184.216.34", 443))]),
+            patch("urllib.request.urlopen", return_value=mock_response),
+        ):
             out, is_error = tool.safe_call({"url": "https://example.com/test"}, store)
             self.assertFalse(is_error, f"Expected success but got error: {out}")
             self.assertIn('<untrusted_web_content source="https://example.com/test">', out)
@@ -132,6 +135,26 @@ class TestWebSentinel(unittest.TestCase):
         out, is_error = tool.safe_call({"url": "ftp://example.com/file.txt"}, store)
         self.assertTrue(is_error)
         self.assertIn("unsupported url scheme", out.lower())
+
+    def test_read_url_content_blocks_public_hostname_resolving_to_private_ip(self) -> None:
+        from unittest.mock import MagicMock, patch
+
+        from sakthai.agent.tools import _read_url_content, tool_by_name
+        from sakthai.memory.store import MemoryStore
+
+        tool = tool_by_name("read_url_content")
+        self.assertIsNotNone(tool)
+        store = MagicMock(spec=MemoryStore)
+        with (
+            patch(
+                "socket.getaddrinfo",
+                return_value=[(2, 1, 6, "", ("10.0.0.7", 80))],
+            ),
+            patch("urllib.request.urlopen") as urlopen,
+            self.assertRaises(PermissionError),
+        ):
+            _read_url_content({"url": "http://attacker.example/metadata"}, store)
+        urlopen.assert_not_called()
 
     def test_read_url_content_allow_private_urls(self) -> None:
         from unittest.mock import MagicMock, patch
@@ -173,6 +196,7 @@ class TestWebSentinel(unittest.TestCase):
         with (
             patch("pathlib.Path.is_file", return_value=True),
             patch("pathlib.Path.read_text", return_value="security: not_a_dict\n"),
+            patch("socket.getaddrinfo", return_value=[(2, 1, 6, "", ("93.184.216.34", 443))]),
             patch("urllib.request.urlopen", return_value=mock_resp),
         ):
             out, is_error = tool.safe_call({"url": "https://public-news.example.com/feed"}, store)

@@ -52,25 +52,7 @@ jobs:
 
       - name: Run benchmarks
         run: |
-          pytest tests/ --benchmark-json output.json || true
-          if [ ! -f output.json ] || grep -q '"benchmarks": \[\]' output.json; then
-            python3 -c '
-          import json, datetime
-          data = {
-            "benchmarks": [
-              {
-                "name": "mcp_spec_parsing",
-                "fullname": "tests/test_benchmark_core.py::test_benchmark_mcp_parse",
-                "stats": {"min": 0.00001, "max": 0.00005, "mean": 0.00002, "median": 0.00002, "stddev": 0.000005, "ops": 50000.0}
-              }
-            ],
-            "datetime": datetime.datetime.now().isoformat(),
-            "version": "4.0.0"
-          }
-          with open("output.json", "w") as f:
-              json.dump(data, f)
-          '
-          fi
+          pytest tests/ --benchmark-json output.json
 
       - name: Store and track benchmark results
         uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc # v1.22.2
@@ -81,4 +63,4 @@ jobs:
           github-token: ${{ github.token }}
           auto-push: false
           comment-on-alert: true
-          fail-on-alert: false
+          fail-on-alert: true

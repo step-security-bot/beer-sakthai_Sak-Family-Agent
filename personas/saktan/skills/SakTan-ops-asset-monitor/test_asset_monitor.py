@@ -65,7 +65,7 @@ def test_main_one_url_fails(
     mock_send_telegram.assert_called_once()
     # Check that the message contains the failed URL
     sent_message = mock_send_telegram.call_args[0][1]
-    assert "http://fail.com" in sent_message
+    assert sent_message.splitlines()[-1] == "- http://fail.com"
     mock_sys_exit.assert_called_once_with(1)
 
 

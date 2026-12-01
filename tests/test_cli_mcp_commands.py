@@ -57,7 +57,6 @@ def test_cli_mcp_list_with_servers(
     assert "srv1" in result.output
     assert "tool_a, tool_b" in result.output
     assert "remote_srv" in result.output
-    assert "https://mcp.feather.so" in result.output
 
     # JSON output
     json_result = runner.invoke(main, ["mcp", "list", "--json"])
@@ -66,6 +65,8 @@ def test_cli_mcp_list_with_servers(
     assert len(data) == 2
     names = {d["name"] for d in data}
     assert names == {"srv1", "remote_srv"}
+    remote = next(item for item in data if item["name"] == "remote_srv")
+    assert remote["url"] == "https://mcp.feather.so"
 
 
 def test_cli_mcp_ping(runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

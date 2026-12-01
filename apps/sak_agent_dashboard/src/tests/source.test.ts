@@ -83,12 +83,13 @@ describe("runtimeAvailable", () => {
   });
 
   it("is false for a file that is not a directory", () => {
-    const file = path.join(os.tmpdir(), `not-a-dir-${Date.now()}`);
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "sak-source-test-"));
+    const file = path.join(tempDir, "not-a-dir");
     fs.writeFileSync(file, "x");
     try {
       expect(runtimeAvailable(file)).toBe(false);
     } finally {
-      fs.rmSync(file);
+      fs.rmSync(tempDir, { recursive: true, force: true });
     }
   });
 });

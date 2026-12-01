@@ -4,10 +4,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repo root (AGENTS.md convention)
 
 from scripts.eval.run_bench import (  # noqa: E402
+    TransformersPredictor,
     aggregate,
     parse_tool_calls,
     render_yaml,
     run_bench,
+    score_details,
     score_sample,
 )
 
@@ -39,6 +41,47 @@ def test_score_sample_arguments_must_match():
     expected = [{"name": "a", "arguments": {"city": "BKK"}}]
     assert score_sample('{"name": "a", "arguments": {"city": "BKK"}}', expected) == (True, True)
     assert score_sample('{"name": "a", "arguments": {"city": "NYC"}}', expected) == (True, False)
+
+
+def test_parse_tool_call_accepts_json_string_arguments():
+    assert parse_tool_calls('{"name":"lookup","arguments":"{\\"city\\":\\"BKK\\"}"}') == [
+        {"name": "lookup", "arguments": {"city": "BKK"}}
+    ]
+
+
+def test_score_details_checks_required_schema_fields_and_duplicate_calls():
+    expected = [{"name": "lookup", "arguments": {"city": "BKK"}}]
+    tools = [
+        {
+            "name": "lookup",
+            "parameters": {
+                "type": "object",
+                "properties": {"city": {"type": "string"}},
+                "required": ["city"],
+                "additionalProperties": False,
+            },
+        }
+    ]
+    missing = score_details('{"name":"lookup","arguments":{}}', expected, tools)
+    duplicate = score_details(
+        '{"name":"lookup","arguments":{"city":"BKK"}} {"name":"lookup","arguments":{"city":"BKK"}}',
+        expected,
+        tools,
+    )
+    assert missing["selection"] is True
+    assert missing["schema_valid"] is False
+    assert duplicate["selection"] is False
+
+
+def test_transformers_predictor_lazy_import_failure_is_clear():
+    predictor = TransformersPredictor("not-a-real-model")
+    predictor._load = lambda: (_ for _ in ()).throw(RuntimeError("Install torch and transformers"))
+    try:
+        predictor([], [])
+    except RuntimeError as exc:
+        assert "Install torch" in str(exc)
+    else:
+        raise AssertionError("predictor must report unavailable dependencies")
 
 
 def test_aggregate_counts_and_weights():

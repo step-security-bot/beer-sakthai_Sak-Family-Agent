@@ -1,0 +1,48 @@
+services:
+  security-auditor:
+    image: gordon-security-auditor:local
+    build:
+      context: ./subagents/security_auditor
+    init: true
+    read_only: true
+    network_mode: none
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    user: "10001:10001"
+    environment:
+      PYTHONUNBUFFERED: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      WORKSPACE_ROOT: /workspace
+    volumes:
+      - .:/workspace:ro
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+    stdin_open: true
+    tty: false
+
+  test-runner:
+    image: gordon-test-runner:local
+    build:
+      context: ./subagents/test_runner
+    init: true
+    read_only: true
+    network_mode: none
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    user: "10002:10002"
+    environment:
+      PYTHONUNBUFFERED: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      WORKSPACE_ROOT: /workspace
+      TMPDIR: /tmp
+      HOME: /tmp
+    volumes:
+      - .:/workspace:ro
+    tmpfs:
+      - /tmp:size=256m,nosuid,nodev
+    stdin_open: true
+    tty: false

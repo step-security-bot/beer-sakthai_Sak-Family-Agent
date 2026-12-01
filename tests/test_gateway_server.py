@@ -82,9 +82,9 @@ def test_server_auth_enforcement(running_server: RuntimeGatewayServer) -> None:
     assert isinstance(data, dict)
     assert "data" in data
 
-    # Valid query string -> 200
+    # Query-string tokens are rejected to prevent URL leakage.
     status, data, _ = _http_request(f"{base}/v1/models?token=test-secret-token")
-    assert status == 200
+    assert status == 401
 
 
 def test_server_personas_and_details(running_server: RuntimeGatewayServer) -> None:
@@ -177,7 +177,20 @@ def test_server_cors_options(running_server: RuntimeGatewayServer) -> None:
     base = f"http://127.0.0.1:{running_server.port}"
     status, _, headers = _http_request(f"{base}/v1/chat/completions", method="OPTIONS")
     assert status == 204
-    assert headers.get("Access-Control-Allow-Origin") == "*"
+    assert "Access-Control-Allow-Origin" not in headers
+
+
+def test_server_rejects_oversized_request_body() -> None:
+    cfg = GatewayConfig(host="127.0.0.1", port=0, bearer_token="t", max_request_body_bytes=8)
+    with RuntimeGatewayServer(config=cfg) as server:
+        status, data, _ = _http_request(
+            f"http://127.0.0.1:{server.port}/v1/chat/completions",
+            method="POST",
+            raw_body=b"{" + b"x" * 32,
+            headers={"Authorization": "Bearer t"},
+        )
+        assert status == 413
+        assert "too large" in str(data).lower()
 
 
 def test_server_error_cases(running_server: RuntimeGatewayServer) -> None:

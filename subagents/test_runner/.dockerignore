@@ -1,0 +1,4 @@
+# Build context only needs requirements.lock and server.py.
+*
+!requirements.lock
+!server.py

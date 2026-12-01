@@ -74,8 +74,9 @@ class GatewayRequestHandler(BaseHTTPRequestHandler):
         )
 
     def _send_cors_headers(self) -> None:
-        origin = self.gateway_config.cors_origin or "*"
-        self.send_header("Access-Control-Allow-Origin", origin)
+        origin = self.gateway_config.cors_origin
+        if origin:
+            self.send_header("Access-Control-Allow-Origin", origin)
         self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
         self.send_header(
             "Access-Control-Allow-Headers",
@@ -107,12 +108,7 @@ class GatewayRequestHandler(BaseHTTPRequestHandler):
             if _token_matches(candidate, expected):
                 return True
 
-        # Check query string: ?token=<token>
-        parsed = urlparse(self.path)
-        params = parse_qs(parsed.query)
-        return bool(
-            "token" in params and params["token"] and _token_matches(params["token"][0], expected)
-        )
+        return False
 
     def do_OPTIONS(self) -> None:
         """Handle CORS preflight requests."""
@@ -264,7 +260,13 @@ class GatewayRequestHandler(BaseHTTPRequestHandler):
         if path in ("/v1/webhooks/huggingface", "/webhooks/huggingface"):
             try:
                 content_length = int(self.headers.get("Content-Length", 0))
+                if content_length > self.gateway_config.max_request_body_bytes:
+                    self._send_error(413, "Request body too large")
+                    return
                 raw_body = self.rfile.read(content_length) if content_length > 0 else b"{}"
+                if len(raw_body) != content_length:
+                    self._send_error(400, "Incomplete request body")
+                    return
                 body = json.loads(raw_body.decode("utf-8")) if raw_body else {}
             except Exception as exc:
                 self._send_error(400, f"Malformed JSON request: {exc}")
@@ -284,7 +286,13 @@ class GatewayRequestHandler(BaseHTTPRequestHandler):
         # Read JSON body
         try:
             content_length = int(self.headers.get("Content-Length", 0))
+            if content_length > self.gateway_config.max_request_body_bytes:
+                self._send_error(413, "Request body too large")
+                return
             raw_body = self.rfile.read(content_length) if content_length > 0 else b"{}"
+            if len(raw_body) != content_length:
+                self._send_error(400, "Incomplete request body")
+                return
             body = json.loads(raw_body.decode("utf-8")) if raw_body else {}
         except Exception as exc:
             self._send_error(400, f"Malformed JSON request: {exc}")

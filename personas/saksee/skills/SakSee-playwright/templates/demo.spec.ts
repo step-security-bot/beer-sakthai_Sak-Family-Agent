@@ -18,5 +18,5 @@ test('click and state-change', async ({ page }) => {
   await page.goto('https://example.com', { waitUntil: 'domcontentloaded' });
   // example.com has a "More information..." link to iana.org
   await page.click('a');
-  await expect(page).toHaveURL(/iana\.org/);
+  await expect(page).toHaveURL(/^https:\/\/iana\.org(?:\/|$)/);
 });

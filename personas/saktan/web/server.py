@@ -226,7 +226,8 @@ class _Handler(SimpleHTTPRequestHandler):
         return self.client_address[0]
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A003
-        logger.info(format, *args)
+        # Do not copy request-controlled paths or headers into log records.
+        logger.info("HTTP request received")
 
     def _has_auth_attempt(self) -> bool:
         """True if the request contains any authentication credentials."""
@@ -396,7 +397,7 @@ class _Handler(SimpleHTTPRequestHandler):
                     personas=_api.parse_personas(params.get("persona")),
                 )
         except Exception:
-            logger.warning("Dashboard API call failed for %s", path, exc_info=True)
+            logger.warning("Dashboard API call failed", exc_info=True)
             self._send_json(500, {"error": "InternalError", "message": "Failed to build payload"})
             return True
 

@@ -1,0 +1,33 @@
+agents:
+  root:
+    model: "${env.SAKTHAI_AGENT_MODEL}"
+    description: Read-only repository security and test orchestrator
+    instruction: |
+      Coordinate the security-auditor and test-runner subagents. Ask them to
+      inspect the repository, report findings, and never modify workspace files.
+      Summarize high and medium severity security findings and test failures.
+    sub_agents: [security-auditor, test-runner]
+    toolsets:
+      - type: think
+
+  security-auditor:
+    model: ${SAKTHAI_AGENT_MODEL}
+    description: Read-only source, secret, Dockerfile, and Python security auditor
+    instruction: Use the security-auditor MCP tools only to inspect repository files. Never edit files.
+    toolsets:
+      - type: mcp
+        command: docker
+        version: "false"
+        args: ["compose", "-f", "compose.mcp.yml", "run", "--rm", "-T", "security-auditor"]
+        working_dir: .
+
+  test-runner:
+    model: ${SAKTHAI_AGENT_MODEL}
+    description: Read-only pytest discovery, test execution, and Ruff runner
+    instruction: Use test-runner MCP tools to discover and run tests and Ruff. Never edit files.
+    toolsets:
+      - type: mcp
+        command: docker
+        version: "false"
+        args: ["compose", "-f", "compose.mcp.yml", "run", "--rm", "-T", "test-runner"]
+        working_dir: .

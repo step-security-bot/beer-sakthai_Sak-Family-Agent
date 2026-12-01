@@ -647,25 +647,16 @@ class TestTOCTOUMismatchAndFailurePaths:
         assert "TOCTOU" in msg
 
     def test_returns_could_not_read_on_read_oserror(self, tmp_path: Path) -> None:
-        # An unreadable file (mode 0o000) makes open() raise OSError, hitting
-        # the "Could not read file" branch (525-526).
+        # Simulate an unreadable file without changing permissions on a shared
+        # or root-owned test runner.
         target = tmp_path / "unreadable.txt"
         target.write_text("data", encoding="utf-8")
-        import os as _os
+        from unittest.mock import patch
 
-        _os.chmod(target, 0o000)
-        try:
-            if _os.access(target, _os.R_OK):
-                # Running as root; the chmod can't lock us out.
-                import pytest as _pytest
-
-                _pytest.skip("cannot restrict read access as this user")
-
+        with patch("builtins.open", side_effect=OSError("permission denied")):
             success, msg = TOCTOUPrevention.atomic_check_and_read(target, lambda _p: True)
             assert not success
             assert "read" in msg.lower()
-        finally:
-            _os.chmod(target, 0o644)
 
 
 class TestAuditLoggerWriteFailure:
