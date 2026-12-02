@@ -6,11 +6,34 @@ This document outlines the security posture of the Sak-Family-Agent project, inc
 
 | Version | Supported | Notes |
 | :--- | :---: | :--- |
-| **2.34.x** | :white_check_mark: | Active release stream (`main`), receiving security and feature patches |
-| **2.x** | :white_check_mark: | Supported v2 architecture |
+| **2.x** (`main`, current `pyproject.toml` version `2.0.0`) | :white_check_mark: | Active release stream, receiving security and feature patches |
 | **1.x** | :x: | Legacy archived prototype (unsupported) |
 
 Only the `main` branch of this repository (v2.x) receives security updates.
+
+## Historic credential disposition
+
+A 2026-07 audit identified three third-party credentials that had been committed
+to this repository's history: a Composio consumer key, a Mistral API key, and a
+Kaggle API token. All three were revoked at their providers on **2026-11-18**;
+see [`security/SECURITY_FIXES_PLAN.md`](security/SECURITY_FIXES_PLAN.md) for the
+rotation log.
+
+The rotated values no longer appear anywhere in the current tree (verify with
+`git grep`). Their historic commit fingerprints are baselined in
+`.gitleaksignore` so the scheduled `secret-scan.yml` run does not keep failing
+on them — that file silences only those exact historical lines by
+`commit:file:rule:line`; the same value committed again or any new leak still
+fails the scan.
+
+GitHub's built-in Secret Scanning (Security → Secret scanning alerts) is a
+separate scanner from gitleaks and does not read `.gitleaksignore`. It may
+therefore show these same historic credentials as **open** alerts until a
+maintainer dismisses each one in the UI with resolution **Revoked**
+(or **Used in tests** for test-fixture strings such as `dXNlcjpwYXNz`). This is
+a one-time UI action per alert; the proxy that serves this repository's agent
+sessions blocks the `secret-scanning/alerts` REST endpoint, so an agent cannot
+dismiss them on a maintainer's behalf.
 
 ## Enforced security gates (GitHub Actions)
 

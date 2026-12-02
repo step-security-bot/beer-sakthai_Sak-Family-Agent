@@ -66,7 +66,6 @@ PINNED_ACTIONS = {
     "johnmanjiro13/auto-reviewer-assign": "cac72d552c3f3163adfb7bc4a3f676163911d0ef",
     "3lvia/gh-actions-docs": "2db29362f0d6d92052f6fa49b71743af5f0c11f8",
     "devjoes/pr-automation": "b9f61eef9e676ad2253aa4a08a2313468e7e57b7",
-    "pratikmallya/autolabeler-codeowners": "cca9694441f25116fcb5d5f16757a6e43e5c4375",
     "Bhupesh-V/update-pr-reminder-action": "9ccd3478ba932042624093b7153300ce63a68b66",
     "salehhashemi1992/ai-code-guard": "769ff29bf912ecf13a432773cb8bbd076b850207",
     "wow-actions/add-badges": "43f2c1eaecfb2596b89a8136a3fbda4f18d1d188",
@@ -250,7 +249,6 @@ MARKETPLACE_WORKFLOW_FILES = [
     "merge-pr.yml",
     "pr-automation.yml",
     "self-approve.yml",
-    "autolabeler-codeowners.yml",
     "update-pr-reminder.yml",
     "ai-code-guard.yml",
     "add-badges.yml",
@@ -338,6 +336,10 @@ def test_marketplace_workflows_have_concurrency() -> None:
         data = yaml.safe_load(content)
         assert isinstance(data, dict), f"{filename} is not valid YAML"
         assert "concurrency" in data, f"{filename} is missing concurrency declaration"
+
+
+def test_retired_codeowners_autolabeler_is_not_active() -> None:
+    assert not (WORKFLOWS_DIR / "autolabeler-codeowners.yml").exists()
 
 
 def test_marketplace_workflow_permissions_remain_strict_mappings() -> None:

@@ -136,7 +136,9 @@ Credentials are sourced from environment variables or local credential files —
 
 - `.env` is gitignored; only `.env.example` (empty values) is committed
 - `uv.lock` pins all transitive dependencies
-- Gitleaks scans on every push and pull request (see `.gitleaks.toml`); the allowlist covers `tests/` (anchored), `.env.example`, `README.md`, and persona instructional Markdown. Real secret values are **not** allowlisted — a leaked credential must be rotated, not hidden from the scanner.
+- Gitleaks scans on every push and pull request (see `.gitleaks.toml`); the allowlist covers `tests/` (anchored), `.env.example`, `README.md`, and persona instructional Markdown. Real secret **values** or **patterns** are **not** allowlisted — a leaked credential must be rotated, not hidden from the scanner.
+- `.gitleaksignore` is a separate baseline that silences specific historical hits by `commit:file:rule:line` fingerprint. Entries there are for credentials that have been **rotated at their provider** and whose values no longer appear in the tree. Fingerprints silence only those exact historical lines; the same value committed again or any new leak still fails the scan. Never add a fingerprint for a secret that is still live or still in the tree — see the file's own header and [`SECURITY.md`](../SECURITY.md)'s "Historic credential disposition" section.
+- GitHub's built-in Secret Scanning (Security tab → Secret scanning alerts) is a separate scanner from gitleaks and does not read `.gitleaksignore`. Historic credentials already baselined for gitleaks may still show as open alerts there until a maintainer dismisses each in the UI; this is a one-time UI action per alert.
 
 ## CI Security Checks
 

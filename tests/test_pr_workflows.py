@@ -43,7 +43,6 @@ PR_SETUP_WORKFLOW_FILES = [
     "dependabot-workflow.yml",
     "safe-dependabot.yml",
     "auto-reviewer-assign.yml",
-    "autolabeler-codeowners.yml",
 ]
 
 HARDEN_RUNNER_ACTION = "step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c"
