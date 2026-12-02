@@ -11,7 +11,10 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const authError = requireOrchestratorAuth(request);
+  if (authError) return authError;
+
   const { baseUrl, token } = getGatewayConfig();
   const headers: Record<string, string> = { Accept: "application/json" };
   if (token) headers["Authorization"] = `Bearer ${token}`;

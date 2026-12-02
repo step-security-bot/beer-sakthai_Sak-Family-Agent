@@ -165,15 +165,26 @@ export function TeamPipelineVisualizer() {
     [sessionToken],
   );
 
-  const fetchPipelines = useCallback(async () => {
+  const fetchPipelines = useCallback(async (signal: AbortSignal) => {
     try {
-      const res = await fetch("/api/gateway/team", { method: "GET", cache: "no-store" });
-      if (!res.ok) return;
+      const res = await fetch("/api/gateway/team", {
+        method: "GET",
+        headers: buildAuthHeaders(),
+        cache: "no-store",
+        signal,
+      });
+      if (signal.aborted) return;
+      if (!res.ok) {
+        setPipelines(CANONICAL_BUILTIN_PIPELINES);
+        setBackendMode("demo");
+        return;
+      }
       const data = (await res.json()) as {
         ok?: boolean;
         mode?: "gateway" | "local" | "demo";
         pipelines?: PipelineDefinitionMeta[];
       };
+      if (signal.aborted) return;
       if (data.mode) setBackendMode(data.mode);
       if (Array.isArray(data.pipelines) && data.pipelines.length > 0) {
         setPipelines(data.pipelines);
@@ -181,10 +192,12 @@ export function TeamPipelineVisualizer() {
     } catch {
       // Keep canonical built-ins if fetch fails
     }
-  }, []);
+  }, [buildAuthHeaders]);
 
   useEffect(() => {
-    void fetchPipelines();
+    const controller = new AbortController();
+    void fetchPipelines(controller.signal);
+    return () => controller.abort();
   }, [fetchPipelines]);
 
   // Auto-scroll terminal when new logs or tokens arrive
@@ -651,6 +664,8 @@ export function TeamPipelineVisualizer() {
   const handleClearToken = () => {
     writeSessionToken("");
     setTokenDraft("");
+    setPipelines(CANONICAL_BUILTIN_PIPELINES);
+    setBackendMode("demo");
   };
 
   const handleCopyOutput = () => {

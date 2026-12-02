@@ -85,9 +85,66 @@ describe("Fail-Closed Team Orchestrator API Routes", () => {
       method: "GET",
       headers: { Authorization: "Bearer wrong-token" },
     });
+
     const res = await runsGET(req);
     expect(res.status).toBe(401);
     expect(spawnMock).not.toHaveBeenCalled();
+  });
+
+  it("protects the pipeline listing before contacting either backend", async () => {
+    const fetchMock = vi.fn();
+    global.fetch = fetchMock;
+    const request = (token?: string) =>
+      new NextRequest("http://localhost:3000/api/gateway/team", {
+        headers: token ? { Authorization: ["Bearer", token].join(" ") } : {},
+      });
+
+    expect((await teamGET(request())).status).toBe(503);
+    process.env.SAKTHAI_RUNNER_SECRET = "top-secret";
+    expect((await teamGET(request())).status).toBe(401);
+    expect((await teamGET(request("wrong"))).status).toBe(401);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(spawnMock).not.toHaveBeenCalled();
+  });
+
+  it("returns custom pipelines to an authenticated listing request", async () => {
+    process.env.SAKTHAI_RUNNER_SECRET = "top-secret";
+    const pipelines = [{ name: "private-flow", steps: [{ prompt_template: "private prompt" }] }];
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ pipelines }),
+    });
+
+    const res = await teamGET(
+      new NextRequest("http://localhost:3000/api/gateway/team", {
+        headers: { Authorization: ["Bearer", "top-secret"].join(" ") },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()).pipelines).toEqual(pipelines);
+  });
+
+  it("returns custom pipelines from the local CLI after authentication", async () => {
+    process.env.SAKTHAI_RUNNER_SECRET = "top-secret";
+    global.fetch = vi.fn().mockRejectedValue(new Error("offline"));
+    const pipelines = [{ name: "private-flow", steps: [{ prompt_template: "private prompt" }] }];
+    const child = makeMockChild();
+    spawnMock.mockImplementation(() => {
+      setTimeout(() => {
+        child.stdout.emit("data", Buffer.from(JSON.stringify(pipelines)));
+        child.emit("close", 0);
+      }, 5);
+      return child;
+    });
+
+    const res = await teamGET(
+      new NextRequest("http://localhost:3000/api/gateway/team", {
+        headers: { Authorization: ["Bearer", "top-secret"].join(" ") },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()).pipelines).toEqual(pipelines);
+    expect(spawnMock).toHaveBeenCalledTimes(1);
   });
 
   it("rejects path traversal slugs and run IDs with 400", async () => {
@@ -170,6 +227,7 @@ describe("Fail-Closed Team Orchestrator API Routes", () => {
   });
 
   it("GET /api/gateway/team returns canonical 5 built-ins in demo fallback when offline", async () => {
+    process.env.SAKTHAI_RUNNER_SECRET = "top-secret";
     global.fetch = vi.fn().mockRejectedValue(new Error("offline"));
     const child = makeMockChild();
     spawnMock.mockImplementation(() => {
@@ -180,7 +238,11 @@ describe("Fail-Closed Team Orchestrator API Routes", () => {
       return child;
     });
 
-    const res = await teamGET();
+    const res = await teamGET(
+      new NextRequest("http://localhost:3000/api/gateway/team", {
+        headers: { Authorization: ["Bearer", "top-secret"].join(" ") },
+      }),
+    );
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.ok).toBe(true);

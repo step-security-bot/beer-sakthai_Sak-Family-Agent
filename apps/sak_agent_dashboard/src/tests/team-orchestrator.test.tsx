@@ -122,6 +122,39 @@ describe("Visual Multi-Agent Team Orchestrator UI", () => {
     vi.restoreAllMocks();
   });
 
+  it("reloads custom pipelines with the session token after unlocking", async () => {
+    const custom = { ...CANONICAL_BUILTIN_PIPELINES[0], name: "private-flow", source: "custom" };
+    const fetchMock = vi.fn().mockImplementation((_url: string, init?: RequestInit) => {
+      const headers = init?.headers as Record<string, string>;
+      return Promise.resolve({
+        ok: headers?.Authorization === ["Bearer", "session-secret"].join(" "),
+        json: async () => ({
+          ok: true,
+          mode: "local",
+          pipelines: [...CANONICAL_BUILTIN_PIPELINES, custom],
+        }),
+      });
+    });
+    global.fetch = fetchMock;
+    render(<TeamPipelineVisualizer />);
+
+    fireEvent.change(screen.getByLabelText(/Orchestrator/), {
+      target: { value: "session-secret" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Save Token/i }));
+
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.some(([url, init]) => {
+        const headers = (init as RequestInit | undefined)?.headers as Record<string, string>;
+        return url === "/api/gateway/team" &&
+          headers?.Authorization === ["Bearer", "session-secret"].join(" ");
+      })).toBe(true);
+    });
+    expect(await screen.findByText("private-flow")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Lock/i }));
+    expect(screen.queryByText("private-flow")).not.toBeInTheDocument();
+  });
+
   it("defaults Dry-Run ON, sends sessionStorage Bearer token, and clones/saves custom pipelines", async () => {
     const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
       if (url.includes("/api/gateway/team/runs")) {
