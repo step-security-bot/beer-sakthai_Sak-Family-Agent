@@ -1,127 +1,83 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
-  Play,
-  RotateCcw,
-  CheckCircle2,
-  AlertCircle,
-  Clock,
-  Terminal,
-  Layers,
-  ArrowRight,
-  Loader2,
-  Copy,
   Check,
+  CheckCircle2,
+  Copy,
+  CopyPlus,
+  Edit3,
+  History,
+  KeyRound,
+  Layers,
+  Loader2,
+  Lock,
+  Play,
+  Plus,
+  RotateCcw,
+  ShieldCheck,
+  Terminal,
+  Trash2,
   Workflow,
-  Sparkles,
 } from "lucide-react";
 
-interface PipelineStepMeta {
-  index: number;
-  name: string;
-  persona: string;
-  output_key: string;
-  parallel_group?: string | null;
+import { PipelineBuilderModal } from "./pipelines/PipelineBuilderModal";
+import { PipelineDagCanvas } from "./pipelines/PipelineDagCanvas";
+import { RunHistoryPanel } from "./pipelines/RunHistoryPanel";
+import {
+  CANONICAL_BUILTIN_PIPELINES,
+  type PipelineDefinitionMeta,
+  type StepExecutionState,
+  type StepStatus,
+  type TeamRunDetail,
+  type TeamRunSummary,
+} from "./pipelines/types";
+
+const TOKEN_STORAGE_KEY = "sakthai_orchestrator_token";
+const tokenListeners = new Set<() => void>();
+
+function subscribeSessionToken(callback: () => void): () => void {
+  tokenListeners.add(callback);
+  return () => {
+    tokenListeners.delete(callback);
+  };
 }
 
-interface PipelineDefinitionMeta {
-  name: string;
-  description: string;
-  steps_count: number;
-  steps: PipelineStepMeta[];
+function readSessionToken(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return window.sessionStorage.getItem(TOKEN_STORAGE_KEY) ?? "";
+  } catch {
+    return "";
+  }
 }
 
-interface StepExecutionState {
-  index: number;
-  name: string;
-  persona: string;
-  status: "idle" | "running" | "completed" | "failed";
-  output: string;
-  tokens: string[];
-  duration_ms?: number;
-  error?: string;
+function writeSessionToken(value: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (value) {
+      window.sessionStorage.setItem(TOKEN_STORAGE_KEY, value);
+    } else {
+      window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // storage unavailable
+  }
+  tokenListeners.forEach((listener) => listener());
 }
 
-const DEFAULT_PIPELINES: PipelineDefinitionMeta[] = [
-  {
-    name: "code-review",
-    description: "Tri-agent code inspection, CI/CD validation, and test synthesis",
-    steps_count: 3,
-    steps: [
-      { index: 0, name: "code-analysis", persona: "sakthai", output_key: "lead_analysis" },
-      { index: 1, name: "ci-validation", persona: "sakjules", output_key: "ci_report" },
-      { index: 2, name: "test-synthesis", persona: "saksee", output_key: "test_suite" },
-    ],
-  },
-  {
-    name: "research-brief",
-    description: "Web deep-dive, architectural synthesis, and executive briefing",
-    steps_count: 3,
-    steps: [
-      { index: 0, name: "topic-framing", persona: "sakthai", output_key: "framing" },
-      { index: 1, name: "web-recon", persona: "saksee", output_key: "recon_data" },
-      { index: 2, name: "briefing-synthesis", persona: "saksit", output_key: "briefing" },
-    ],
-  },
-  {
-    name: "incident-response",
-    description: "Triage diagnostics, security policy audit, and runner remediation",
-    steps_count: 3,
-    steps: [
-      { index: 0, name: "triage-diagnostics", persona: "sakthai", output_key: "diagnosis" },
-      { index: 1, name: "guardrail-audit", persona: "sakjules", output_key: "audit_findings" },
-      { index: 2, name: "remediation-runner", persona: "sakking", output_key: "runner_action" },
-    ],
-  },
-];
-
-const PERSONA_COLORS: Record<string, { bg: string; text: string; border: string; glow: string }> = {
-  sakthai: {
-    bg: "bg-amber-500/10",
-    text: "text-amber-400",
-    border: "border-amber-500/30",
-    glow: "shadow-amber-500/20",
-  },
-  sakking: {
-    bg: "bg-blue-500/10",
-    text: "text-blue-400",
-    border: "border-blue-500/30",
-    glow: "shadow-blue-500/20",
-  },
-  saksee: {
-    bg: "bg-cyan-500/10",
-    text: "text-cyan-400",
-    border: "border-cyan-500/30",
-    glow: "shadow-cyan-500/20",
-  },
-  sakjules: {
-    bg: "bg-violet-500/10",
-    text: "text-violet-400",
-    border: "border-violet-500/30",
-    glow: "shadow-violet-500/20",
-  },
-  saksit: {
-    bg: "bg-pink-500/10",
-    text: "text-pink-400",
-    border: "border-pink-500/30",
-    glow: "shadow-pink-500/20",
-  },
-  saktan: {
-    bg: "bg-emerald-500/10",
-    text: "text-emerald-400",
-    border: "border-emerald-500/30",
-    glow: "shadow-emerald-500/20",
-  },
-};
-
-function getInitialStepStates(pipeline: PipelineDefinitionMeta): Record<number, StepExecutionState> {
-  const initialStates: Record<number, StepExecutionState> = {};
+function getInitialStepStates(
+  pipeline: PipelineDefinitionMeta,
+): Record<string, StepExecutionState> {
+  const initialStates: Record<string, StepExecutionState> = {};
   pipeline.steps.forEach((step, idx) => {
-    initialStates[idx] = {
-      index: idx,
+    initialStates[step.name] = {
+      index: step.index ?? idx,
       name: step.name,
       persona: step.persona,
+      output_key: step.output_key,
+      parallel_group: step.parallel_group,
+      depends_on: step.depends_on,
       status: "idle",
       output: "",
       tokens: [],
@@ -130,14 +86,39 @@ function getInitialStepStates(pipeline: PipelineDefinitionMeta): Record<number, 
   return initialStates;
 }
 
+function normalizeStepStatus(raw: string | undefined): StepStatus {
+  if (
+    raw === "idle" ||
+    raw === "cached" ||
+    raw === "running" ||
+    raw === "completed" ||
+    raw === "failed" ||
+    raw === "skipped"
+  ) {
+    return raw;
+  }
+  return "idle";
+}
+
+function defaultPipelineFor(pipelines: PipelineDefinitionMeta[]): PipelineDefinitionMeta {
+  return (
+    pipelines.find((p) => p.name === "code-review") ??
+    pipelines[0] ??
+    CANONICAL_BUILTIN_PIPELINES[0]
+  );
+}
+
 export function TeamPipelineVisualizer() {
+  const [pipelines, setPipelines] = useState<PipelineDefinitionMeta[]>(CANONICAL_BUILTIN_PIPELINES);
+  const [backendMode, setBackendMode] = useState<"gateway" | "local" | "demo">("demo");
   const [selectedPipelineName, setSelectedPipelineName] = useState<string>("code-review");
   const [taskPrompt, setTaskPrompt] = useState<string>(
-    "Audit Gateway SSE streaming and implement live team pipeline DAG visualizer"
+    "Audit Gateway SSE streaming and implement live team pipeline DAG visualizer",
   );
+  const [dryRun, setDryRun] = useState<boolean>(true);
   const [isExecuting, setIsExecuting] = useState<boolean>(false);
-  const [stepStates, setStepStates] = useState<Record<number, StepExecutionState>>(() =>
-    getInitialStepStates(DEFAULT_PIPELINES[0])
+  const [stepStates, setStepStates] = useState<Record<string, StepExecutionState>>(() =>
+    getInitialStepStates(defaultPipelineFor(CANONICAL_BUILTIN_PIPELINES)),
   );
   const [finalOutput, setFinalOutput] = useState<string>("");
   const [totalDurationMs, setTotalDurationMs] = useState<number | null>(null);
@@ -145,22 +126,64 @@ export function TeamPipelineVisualizer() {
   const [logs, setLogs] = useState<string[]>([]);
   const [copied, setCopied] = useState<boolean>(false);
 
+  // Session-only Bearer token unlock (never persisted to localStorage)
+  const sessionToken = useSyncExternalStore(subscribeSessionToken, readSessionToken, () => "");
+  const [tokenDraft, setTokenDraft] = useState<string>("");
+
+  // Builder Modal state
+  const [builderState, setBuilderState] = useState<{
+    open: boolean;
+    mode: "new" | "edit" | "clone";
+  }>({ open: false, mode: "new" });
+
+  // Run History state
+  const [historyOpen, setHistoryOpen] = useState<boolean>(false);
+  const [runs, setRuns] = useState<TeamRunSummary[]>([]);
+  const [runsLoading, setRunsLoading] = useState<boolean>(false);
+  const [runsError, setRunsError] = useState<string | null>(null);
+
   const terminalRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  const currentPipeline =
-    DEFAULT_PIPELINES.find((p) => p.name === selectedPipelineName) || DEFAULT_PIPELINES[0];
+  const currentPipeline = useMemo(
+    () =>
+      pipelines.find((p) => p.name === selectedPipelineName) ??
+      defaultPipelineFor(pipelines),
+    [pipelines, selectedPipelineName],
+  );
 
-  const handleSelectPipeline = (pipelineName: string) => {
-    if (isExecuting) return;
-    setSelectedPipelineName(pipelineName);
-    const pipe = DEFAULT_PIPELINES.find((p) => p.name === pipelineName) || DEFAULT_PIPELINES[0];
-    setStepStates(getInitialStepStates(pipe));
-    setFinalOutput("");
-    setTotalDurationMs(null);
-    setRunId(null);
-    setLogs([]);
-  };
+  const buildAuthHeaders = useCallback(
+    (extra?: Record<string, string>): Record<string, string> => {
+      const headers: Record<string, string> = { ...(extra ?? {}) };
+      if (sessionToken) {
+        headers.Authorization = `Bearer ${sessionToken}`;
+      }
+      return headers;
+    },
+    [sessionToken],
+  );
+
+  const fetchPipelines = useCallback(async () => {
+    try {
+      const res = await fetch("/api/gateway/team", { method: "GET", cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        ok?: boolean;
+        mode?: "gateway" | "local" | "demo";
+        pipelines?: PipelineDefinitionMeta[];
+      };
+      if (data.mode) setBackendMode(data.mode);
+      if (Array.isArray(data.pipelines) && data.pipelines.length > 0) {
+        setPipelines(data.pipelines);
+      }
+    } catch {
+      // Keep canonical built-ins if fetch fails
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchPipelines();
+  }, [fetchPipelines]);
 
   // Auto-scroll terminal when new logs or tokens arrive
   useEffect(() => {
@@ -169,58 +192,197 @@ export function TeamPipelineVisualizer() {
     }
   }, [logs, stepStates]);
 
-  const handleStartPipeline = async () => {
-    if (!taskPrompt.trim() || isExecuting) return;
+  const fetchRuns = useCallback(async () => {
+    setRunsLoading(true);
+    setRunsError(null);
+    try {
+      const res = await fetch("/api/gateway/team/runs?limit=25", {
+        method: "GET",
+        headers: buildAuthHeaders({ Accept: "application/json" }),
+        cache: "no-store",
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        runs?: TeamRunSummary[];
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setRunsError(
+          data.error ||
+            `Unable to load runs (HTTP ${res.status}). Unlock Bearer token if running locally.`,
+        );
+        return;
+      }
+      setRuns(Array.isArray(data.runs) ? data.runs : []);
+    } catch (err: unknown) {
+      setRunsError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setRunsLoading(false);
+    }
+  }, [buildAuthHeaders]);
+
+  const handleToggleHistory = () => {
+    const nextOpen = !historyOpen;
+    setHistoryOpen(nextOpen);
+    if (nextOpen) {
+      void fetchRuns();
+    }
+  };
+
+  const handleSelectRun = async (targetRunId: string) => {
+    if (isExecuting) return;
+    setRunsError(null);
+    try {
+      const res = await fetch(
+        `/api/gateway/team/runs?id=${encodeURIComponent(targetRunId)}`,
+        {
+          method: "GET",
+          headers: buildAuthHeaders({ Accept: "application/json" }),
+          cache: "no-store",
+        },
+      );
+      const data = (await res.json()) as {
+        ok?: boolean;
+        run?: TeamRunDetail;
+        error?: string;
+      };
+      if (!res.ok || !data.ok || !data.run) {
+        setRunsError(data.error || `Failed to load run ${targetRunId}`);
+        return;
+      }
+
+      const detail = data.run;
+      const matchedPipeline =
+        pipelines.find((p) => p.name === detail.pipeline_name) ??
+        detail.pipeline_snapshot ??
+        currentPipeline;
+
+      setSelectedPipelineName(matchedPipeline.name);
+      setTaskPrompt(detail.task || taskPrompt);
+      setRunId(detail.run_id);
+      setTotalDurationMs(detail.total_duration_ms ?? null);
+
+      const hydrated = getInitialStepStates(matchedPipeline);
+      let lastCompletedOutput = "";
+      for (const s of detail.steps ?? []) {
+        const key = s.name || s.step || "";
+        if (!key) continue;
+        const base = hydrated[key] ?? {
+          index: s.index ?? 0,
+          name: key,
+          persona: s.persona,
+          output_key: s.output_key,
+          status: "idle" as StepStatus,
+          output: "",
+          tokens: [],
+        };
+        const status = normalizeStepStatus(s.status);
+        hydrated[key] = {
+          ...base,
+          status,
+          output: s.output ?? "",
+          error: s.error,
+          duration_ms: s.duration_ms,
+          tokenCount: s.tokens,
+        };
+        if (s.output) {
+          lastCompletedOutput = s.output;
+        }
+      }
+      setStepStates(hydrated);
+      setFinalOutput(lastCompletedOutput);
+      setLogs([
+        `[Checkpoint Loaded] Run ${detail.run_id} (${detail.pipeline_name}) · Status: ${detail.status}`,
+      ]);
+    } catch (err: unknown) {
+      setRunsError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleSelectPipeline = (pipelineName: string) => {
+    if (isExecuting) return;
+    setSelectedPipelineName(pipelineName);
+    const pipe = pipelines.find((p) => p.name === pipelineName) ?? defaultPipelineFor(pipelines);
+    setStepStates(getInitialStepStates(pipe));
+    setFinalOutput("");
+    setTotalDurationMs(null);
+    setRunId(null);
+    setLogs([]);
+  };
+
+  const runStream = async (options?: { resumeRunId?: string; fromStep?: string }) => {
+    if (isExecuting) return;
+    if (!options?.resumeRunId && !taskPrompt.trim()) return;
 
     setIsExecuting(true);
     setFinalOutput("");
     setTotalDurationMs(null);
-    setLogs([`[System] Initializing team pipeline '${selectedPipelineName}'...`]);
+    const modeLabel = dryRun ? "DRY-RUN ($0.00)" : "LIVE";
+    setLogs([
+      options?.resumeRunId
+        ? `[System] Resuming ${options.resumeRunId} from step '${options.fromStep ?? "start"}' (${modeLabel})...`
+        : `[System] Initializing '${currentPipeline.name}' (${modeLabel})...`,
+    ]);
 
-    const initialStates: Record<number, StepExecutionState> = {};
-    currentPipeline.steps.forEach((step, idx) => {
-      initialStates[idx] = {
-        index: idx,
-        name: step.name,
-        persona: step.persona,
-        status: "idle",
-        output: "",
-        tokens: [],
-      };
-    });
-    setStepStates(initialStates);
+    if (!options?.resumeRunId) {
+      setStepStates(getInitialStepStates(currentPipeline));
+    }
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
+    const useDemo = backendMode === "demo" && !sessionToken && dryRun && !options?.resumeRunId;
+
     try {
       const response = await fetch("/api/gateway/team/stream", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: buildAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
-          pipeline: selectedPipelineName,
+          pipeline: currentPipeline.name,
           task: taskPrompt.trim(),
+          dry_run: dryRun,
+          resume_run_id: options?.resumeRunId ?? null,
+          from_step: options?.fromStep ?? null,
+          demo: useDemo,
         }),
         signal: controller.signal,
       });
 
       if (!response.ok || !response.body) {
-        throw new Error(`Pipeline stream request failed with status ${response.status}`);
+        let errDetail = `HTTP ${response.status}`;
+        try {
+          const errJson = (await response.json()) as { error?: string };
+          if (errJson.error) errDetail = errJson.error;
+        } catch {
+          // non-JSON response
+        }
+        throw new Error(`Pipeline stream request failed (${errDetail})`);
       }
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
 
+      const resolveStepName = (parsed: Record<string, unknown>): string => {
+        if (typeof parsed.step_name === "string" && parsed.step_name) {
+          return parsed.step_name;
+        }
+        if (typeof parsed.step_index === "number") {
+          const matched = currentPipeline.steps[parsed.step_index];
+          if (matched) return matched.name;
+        }
+        return "";
+      };
+
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
 
         buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n\n");
-        buffer = lines.pop() || "";
+        const blocks = buffer.split("\n\n");
+        buffer = blocks.pop() ?? "";
 
-        for (const block of lines) {
+        for (const block of blocks) {
           const trimmed = block.trim();
           if (!trimmed) continue;
 
@@ -236,86 +398,141 @@ export function TeamPipelineVisualizer() {
           }
 
           if (eventData === "[DONE]" || eventName === "done") {
-            setLogs((prev) => [...prev, "[System] Team pipeline execution completed."]);
+            setLogs((prev) => [...prev, "[System] Team pipeline stream closed."]);
             continue;
           }
 
           try {
-            const parsed = JSON.parse(eventData);
+            const parsed = JSON.parse(eventData) as Record<string, unknown>;
+            const stepName = resolveStepName(parsed);
 
             if (eventName === "pipeline_start") {
-              setRunId(parsed.run_id);
+              if (typeof parsed.run_id === "string") setRunId(parsed.run_id);
               setLogs((prev) => [
                 ...prev,
-                `[Pipeline Started] Run ID: ${parsed.run_id} | Total Steps: ${parsed.total_steps}`,
+                `[Pipeline Started] Run ID: ${String(parsed.run_id ?? "")} | Steps: ${String(parsed.total_steps ?? currentPipeline.steps.length)}`,
               ]);
-            } else if (eventName === "step_start") {
-              const stepIdx = parsed.step_index;
+            } else if (eventName === "step_cached" && stepName) {
               setStepStates((prev) => ({
                 ...prev,
-                [stepIdx]: {
-                  ...prev[stepIdx],
+                [stepName]: {
+                  ...(prev[stepName] ?? {
+                    index: 0,
+                    name: stepName,
+                    persona: String(parsed.persona ?? "sakthai"),
+                    tokens: [],
+                    output: "",
+                  }),
+                  status: "cached",
+                  output: typeof parsed.output === "string" ? parsed.output : "",
+                },
+              }));
+              setLogs((prev) => [...prev, `[Step Cached] ${stepName} reused from checkpoint`]);
+            } else if (eventName === "step_start" && stepName) {
+              setStepStates((prev) => ({
+                ...prev,
+                [stepName]: {
+                  ...(prev[stepName] ?? {
+                    index: 0,
+                    name: stepName,
+                    persona: String(parsed.persona ?? "sakthai"),
+                    tokens: [],
+                    output: "",
+                  }),
                   status: "running",
+                  error: undefined,
                 },
               }));
               setLogs((prev) => [
                 ...prev,
-                `[Step ${stepIdx + 1}/${currentPipeline.steps.length}] ${parsed.step_name} (${parsed.persona}) starting...`,
+                `[Step Running] ${stepName} (${String(parsed.persona ?? "")}) started...`,
               ]);
-            } else if (eventName === "step_token") {
-              const stepIdx = parsed.step_index;
-              const token = parsed.token;
+            } else if (eventName === "step_token" && stepName) {
+              const tok = typeof parsed.token === "string" ? parsed.token : "";
               setStepStates((prev) => {
-                const current = prev[stepIdx];
-                if (!current) return prev;
+                const existing = prev[stepName];
+                if (!existing) return prev;
                 return {
                   ...prev,
-                  [stepIdx]: {
-                    ...current,
-                    tokens: [...current.tokens, token],
-                  },
+                  [stepName]: { ...existing, tokens: [...existing.tokens, tok] },
                 };
               });
-            } else if (eventName === "step_complete") {
-              const stepIdx = parsed.step_index;
+            } else if (eventName === "step_complete" && stepName) {
               setStepStates((prev) => ({
                 ...prev,
-                [stepIdx]: {
-                  ...prev[stepIdx],
+                [stepName]: {
+                  ...(prev[stepName] ?? {
+                    index: 0,
+                    name: stepName,
+                    persona: String(parsed.persona ?? "sakthai"),
+                    tokens: [],
+                  }),
                   status: "completed",
-                  output: parsed.output,
-                  duration_ms: parsed.duration_ms,
+                  output: typeof parsed.output === "string" ? parsed.output : "",
+                  duration_ms:
+                    typeof parsed.duration_ms === "number" ? parsed.duration_ms : undefined,
+                  tokenCount: typeof parsed.tokens === "number" ? parsed.tokens : undefined,
                 },
               }));
               setLogs((prev) => [
                 ...prev,
-                `[Step ${stepIdx + 1} Completed] Duration: ${parsed.duration_ms}ms`,
+                `[Step Completed] ${stepName} (${String(parsed.duration_ms ?? 0)}ms)`,
               ]);
-            } else if (eventName === "step_failed") {
-              const stepIdx = parsed.step_index;
+            } else if (eventName === "step_failed" && stepName) {
+              const errMsg = typeof parsed.error === "string" ? parsed.error : "Step failed";
               setStepStates((prev) => ({
                 ...prev,
-                [stepIdx]: {
-                  ...prev[stepIdx],
+                [stepName]: {
+                  ...(prev[stepName] ?? {
+                    index: 0,
+                    name: stepName,
+                    persona: String(parsed.persona ?? "sakthai"),
+                    tokens: [],
+                    output: "",
+                  }),
                   status: "failed",
-                  error: parsed.error,
-                  duration_ms: parsed.duration_ms,
+                  error: errMsg,
+                  duration_ms:
+                    typeof parsed.duration_ms === "number" ? parsed.duration_ms : undefined,
+                },
+              }));
+              setLogs((prev) => [...prev, `[Step FAILED] ${stepName}: ${errMsg}`]);
+            } else if (eventName === "step_skipped" && stepName) {
+              setStepStates((prev) => ({
+                ...prev,
+                [stepName]: {
+                  ...(prev[stepName] ?? {
+                    index: 0,
+                    name: stepName,
+                    persona: String(parsed.persona ?? "sakthai"),
+                    tokens: [],
+                    output: "",
+                  }),
+                  status: "skipped",
+                  skipReason: typeof parsed.reason === "string" ? parsed.reason : "upstream_failed",
                 },
               }));
               setLogs((prev) => [
                 ...prev,
-                `[Step ${stepIdx + 1} FAILED] Error: ${parsed.error}`,
+                `[Step Skipped] ${stepName} (${String(parsed.reason ?? "upstream_failed")})`,
               ]);
             } else if (eventName === "pipeline_complete") {
-              setFinalOutput(parsed.final_output || "");
-              setTotalDurationMs(parsed.total_duration_ms || 0);
+              setFinalOutput(typeof parsed.final_output === "string" ? parsed.final_output : "");
+              setTotalDurationMs(
+                typeof parsed.total_duration_ms === "number" ? parsed.total_duration_ms : 0,
+              );
               setLogs((prev) => [
                 ...prev,
-                `[Pipeline Result] Status: ${parsed.status} | Total Duration: ${parsed.total_duration_ms}ms`,
+                `[Pipeline Complete] Status: ${String(parsed.status ?? "completed")} | Duration: ${String(parsed.total_duration_ms ?? 0)}ms`,
+              ]);
+            } else if (eventName === "pipeline_error") {
+              setLogs((prev) => [
+                ...prev,
+                `[Pipeline Error] ${String(parsed.error ?? "Unknown error")}`,
               ]);
             }
           } catch {
-            // Ignore parse errors on partial frames
+            // Ignore partial/malformed SSE frames
           }
         }
       }
@@ -335,8 +552,88 @@ export function TeamPipelineVisualizer() {
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
       setIsExecuting(false);
-      setLogs((prev) => [...prev, "[System] Pipeline execution cancelled by user."]);
+      setLogs((prev) => [...prev, "[System] Pipeline execution aborted by user."]);
     }
+  };
+
+  const handleRetryFromStep = (stepName: string) => {
+    if (!runId || isExecuting) return;
+    void runStream({ resumeRunId: runId, fromStep: stepName });
+  };
+
+  const handleSavePipeline = async (
+    pipeline: PipelineDefinitionMeta,
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const res = await fetch("/api/gateway/team", {
+      method: "POST",
+      headers: buildAuthHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ action: "save", pipeline }),
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      error?: string;
+      pipeline?: PipelineDefinitionMeta;
+    };
+    if (!res.ok || !data.ok) {
+      return { ok: false, error: data.error || `Save failed (HTTP ${res.status})` };
+    }
+
+    const saved = data.pipeline ?? { ...pipeline, source: "custom" as const };
+    setPipelines((prev) => {
+      const exists = prev.some((p) => p.name === saved.name);
+      return exists ? prev.map((p) => (p.name === saved.name ? saved : p)) : [...prev, saved];
+    });
+    setSelectedPipelineName(saved.name);
+    setStepStates(getInitialStepStates(saved));
+    setLogs((prev) => [...prev, `[Registry] Saved custom pipeline '${saved.name}'.`]);
+    return { ok: true };
+  };
+
+  const handleDeletePipeline = async () => {
+    if (currentPipeline.source !== "custom" || isExecuting) return;
+    try {
+      const res = await fetch(
+        `/api/gateway/team?name=${encodeURIComponent(currentPipeline.name)}`,
+        {
+          method: "DELETE",
+          headers: buildAuthHeaders(),
+        },
+      );
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        setLogs((prev) => [
+          ...prev,
+          `[Registry Error] ${data.error || `Delete failed (HTTP ${res.status})`}`,
+        ]);
+        return;
+      }
+      const deletedName = currentPipeline.name;
+      setPipelines((prev) => {
+        const remaining = prev.filter((p) => p.name !== deletedName);
+        const fallback = defaultPipelineFor(remaining);
+        setSelectedPipelineName(fallback.name);
+        setStepStates(getInitialStepStates(fallback));
+        return remaining;
+      });
+      setLogs((prev) => [...prev, `[Registry] Deleted custom pipeline '${deletedName}'.`]);
+    } catch (err: unknown) {
+      setLogs((prev) => [
+        ...prev,
+        `[Registry Error] ${err instanceof Error ? err.message : String(err)}`,
+      ]);
+    }
+  };
+
+  const handleSaveToken = () => {
+    const trimmed = tokenDraft.trim();
+    if (!trimmed) return;
+    writeSessionToken(trimmed);
+    setTokenDraft("");
+  };
+
+  const handleClearToken = () => {
+    writeSessionToken("");
+    setTokenDraft("");
   };
 
   const handleCopyOutput = () => {
@@ -346,174 +643,196 @@ export function TeamPipelineVisualizer() {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const modeBadgeLabel =
+    backendMode === "gateway"
+      ? "Gateway Connected"
+      : backendMode === "local"
+        ? "Local CLI Fallback"
+        : "Demo Dry-Run Mode";
+
   return (
     <div className="space-y-6">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h3 className="text-xl font-bold font-display text-fg tracking-tight flex items-center gap-2">
             <Workflow className="h-5 w-5 text-hue-cyan" aria-hidden="true" />
             Live Multi-Agent Pipeline &amp; DAG Visualizer
           </h3>
           <p className="text-xs text-fg-3 mt-0.5">
-            Distributed execution across networked Gateway instances with real-time SSE stage telemetry
+            DAG wave orchestration, custom workflow builder, checkpoint resume, and live SSE stage telemetry
           </p>
         </div>
 
-        {runId && (
-          <div className="flex items-center gap-2 font-mono text-xs">
+        <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+          <span className="px-3 py-1 rounded-full bg-panel border border-line text-fg-2">
+            {modeBadgeLabel}
+          </span>
+          {runId && (
             <span className="px-3 py-1 rounded-full bg-panel border border-line text-hue-cyan">
               Run: {runId}
             </span>
-            {totalDurationMs !== null && (
-              <span className="px-3 py-1 rounded-full bg-panel border border-line text-hue-emerald">
-                {totalDurationMs} ms
-              </span>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Pipeline Selector Bar */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-line pb-3">
-        {DEFAULT_PIPELINES.map((p) => {
-          const isSelected = p.name === selectedPipelineName;
-          return (
-            <button
-              key={p.name}
-              type="button"
-              disabled={isExecuting}
-              onClick={() => handleSelectPipeline(p.name)}
-              className={`px-4 py-2 rounded-xl text-xs font-mono border transition-all flex items-center gap-2 ${
-                isSelected
-                  ? "bg-hue-cyan-tint/60 text-hue-cyan border-hue-cyan-line/60 shadow-xs"
-                  : "bg-panel/50 text-fg-3 border-line hover:border-line-strong hover:text-fg"
-              } ${isExecuting ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
-            >
-              <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="font-semibold">{p.name}</span>
-              <span className="text-[10px] opacity-75">({p.steps_count} steps)</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Interactive SVG DAG Canvas */}
-      <div className="p-6 rounded-2xl bg-panel border border-line/80 shadow-xs relative overflow-hidden">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2 text-xs font-mono text-fg-2">
-            <Sparkles className="h-4 w-4 text-hue-cyan" aria-hidden="true" />
-            <span>Interactive Stage DAG: <strong>{currentPipeline.name}</strong></span>
-          </div>
-          <span className="text-[11px] text-fg-3 font-mono">
-            {currentPipeline.description}
-          </span>
+          )}
+          {totalDurationMs !== null && (
+            <span className="px-3 py-1 rounded-full bg-panel border border-line text-hue-emerald">
+              {totalDurationMs} ms
+            </span>
+          )}
         </div>
+      </div>
 
-        {/* Node Link Cards Container */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center relative py-4">
-          {currentPipeline.steps.map((step, idx) => {
-            const state = stepStates[idx] || {
-              status: "idle",
-              output: "",
-              tokens: [],
-            };
-            const personaStyle = PERSONA_COLORS[step.persona] || PERSONA_COLORS.sakthai;
-            const isRunning = state.status === "running";
-            const isCompleted = state.status === "completed";
-            const isFailed = state.status === "failed";
-
+      {/* Pipeline Selector & Action Toolbar */}
+      <div className="flex flex-col gap-3 border-b border-line pb-4">
+        <div className="flex flex-wrap items-center gap-2">
+          {pipelines.map((p) => {
+            const isSelected = p.name === currentPipeline.name;
             return (
-              <React.Fragment key={step.name}>
-                {/* Stage Node Box */}
-                <div
-                  className={`relative p-5 rounded-xl border transition-all duration-300 flex flex-col justify-between min-h-[170px] ${
-                    isRunning
-                      ? `bg-panel border-hue-cyan shadow-md ring-2 ring-hue-cyan/40 scale-[1.02] ${personaStyle.glow}`
-                      : isCompleted
-                      ? "bg-panel/90 border-emerald-500/50 shadow-xs"
-                      : isFailed
-                      ? "bg-panel/90 border-rose-500/50 shadow-xs"
-                      : "bg-panel/40 border-line text-fg-3"
-                  }`}
-                >
-                  {/* Step Header */}
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-mono text-fg-3 font-semibold">
-                      Step 0{idx + 1}
-                    </span>
-                    <span
-                      className={`text-[10px] font-mono px-2 py-0.5 rounded-full border uppercase tracking-wider font-bold ${personaStyle.bg} ${personaStyle.text} ${personaStyle.border}`}
-                    >
-                      {step.persona}
-                    </span>
-                  </div>
-
-                  {/* Stage Title */}
-                  <div className="my-2">
-                    <h4 className="text-sm font-bold font-display text-fg tracking-tight">
-                      {step.name}
-                    </h4>
-                    <p className="text-[11px] font-mono text-fg-3 mt-1 truncate">
-                      Key: <code className="text-fg-2">{step.output_key}</code>
-                    </p>
-                  </div>
-
-                  {/* Status Indicator */}
-                  <div className="flex items-center justify-between pt-2 border-t border-line/60 text-xs font-mono">
-                    <div className="flex items-center gap-1.5">
-                      {isRunning && (
-                        <>
-                          <Loader2 className="h-3.5 w-3.5 animate-spin text-hue-cyan" />
-                          <span className="text-hue-cyan font-bold">Running</span>
-                        </>
-                      )}
-                      {isCompleted && (
-                        <>
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                          <span className="text-emerald-400 font-bold">Done</span>
-                        </>
-                      )}
-                      {isFailed && (
-                        <>
-                          <AlertCircle className="h-3.5 w-3.5 text-rose-400" />
-                          <span className="text-rose-400 font-bold">Failed</span>
-                        </>
-                      )}
-                      {!isRunning && !isCompleted && !isFailed && (
-                        <>
-                          <div className="h-2 w-2 rounded-full bg-line-strong" />
-                          <span className="text-fg-3">Idle</span>
-                        </>
-                      )}
-                    </div>
-
-                    {state.duration_ms !== undefined && (
-                      <span className="text-[10px] text-fg-3 flex items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        {state.duration_ms}ms
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Arrow Connector between steps */}
-                {idx < currentPipeline.steps.length - 1 && (
-                  <div className="hidden md:flex justify-center items-center text-line-strong absolute" style={{ left: `${(idx + 1) * 33.33 - 2}%`, zIndex: 10 }}>
-                    <div className="p-1.5 rounded-full bg-canvas border border-line shadow-xs">
-                      <ArrowRight className="h-4 w-4 text-hue-cyan/70" />
-                    </div>
-                  </div>
-                )}
-              </React.Fragment>
+              <button
+                key={p.name}
+                type="button"
+                disabled={isExecuting}
+                onClick={() => handleSelectPipeline(p.name)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-mono border transition-all flex items-center gap-2 ${
+                  isSelected
+                    ? "bg-hue-cyan-tint/60 text-hue-cyan border-hue-cyan-line/60 shadow-xs"
+                    : "bg-panel/50 text-fg-3 border-line hover:border-line-strong hover:text-fg"
+                } ${isExecuting ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
+              >
+                <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="font-semibold">{p.name}</span>
+                <span className="text-[10px] opacity-75">({p.steps.length} steps)</span>
+              </button>
             );
           })}
         </div>
+
+        {/* Orchestrator Actions + Session Token Unlock */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={isExecuting}
+              onClick={() => setBuilderState({ open: true, mode: "new" })}
+              className="px-3 py-1.5 rounded-xl text-xs font-mono bg-panel border border-line text-fg-2 hover:text-fg hover:border-line-strong cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <Plus className="h-3.5 w-3.5 text-hue-cyan" aria-hidden="true" />
+              New Pipeline
+            </button>
+
+            <button
+              type="button"
+              disabled={isExecuting}
+              onClick={() => setBuilderState({ open: true, mode: "clone" })}
+              className="px-3 py-1.5 rounded-xl text-xs font-mono bg-panel border border-line text-fg-2 hover:text-fg hover:border-line-strong cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <CopyPlus className="h-3.5 w-3.5 text-hue-cyan" aria-hidden="true" />
+              Clone &amp; Customize
+            </button>
+
+            {currentPipeline.source === "custom" && (
+              <>
+                <button
+                  type="button"
+                  disabled={isExecuting}
+                  onClick={() => setBuilderState({ open: true, mode: "edit" })}
+                  className="px-3 py-1.5 rounded-xl text-xs font-mono bg-panel border border-line text-fg-2 hover:text-fg hover:border-line-strong cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  disabled={isExecuting}
+                  onClick={handleDeletePipeline}
+                  className="px-3 py-1.5 rounded-xl text-xs font-mono bg-rose-500/10 border border-rose-500/30 text-rose-300 hover:bg-rose-500/20 cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Delete
+                </button>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={handleToggleHistory}
+              className={`px-3 py-1.5 rounded-xl text-xs font-mono border cursor-pointer flex items-center gap-1.5 ${
+                historyOpen
+                  ? "bg-hue-cyan-tint/50 text-hue-cyan border-hue-cyan-line"
+                  : "bg-panel border-line text-fg-2 hover:text-fg hover:border-line-strong"
+              }`}
+            >
+              <History className="h-3.5 w-3.5" aria-hidden="true" />
+              Run History
+            </button>
+          </div>
+
+          {/* Session-only Bearer Token Unlock Bar */}
+          <div className="flex items-center gap-1.5">
+            {sessionToken ? (
+              <div className="flex items-center gap-2 px-3 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-mono text-emerald-400">
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Session Unlocked</span>
+                <button
+                  type="button"
+                  onClick={handleClearToken}
+                  className="ml-1 px-1.5 py-0.5 rounded bg-canvas border border-line text-fg-2 hover:text-fg cursor-pointer flex items-center gap-1"
+                >
+                  <Lock className="h-3 w-3" aria-hidden="true" />
+                  Lock
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <KeyRound className="h-3.5 w-3.5 text-fg-3" aria-hidden="true" />
+                <input
+                  type="password"
+                  value={tokenDraft}
+                  onChange={(e) => setTokenDraft(e.target.value)}
+                  placeholder="Paste orchestrator Bearer token"
+                  aria-label="Orchestrator Bearer token"
+                  className="w-52 px-2.5 py-1.5 rounded-xl bg-canvas border border-line text-[11px] font-mono text-fg placeholder:text-fg-3 focus:outline-hidden focus:border-hue-cyan"
+                />
+                <button
+                  type="button"
+                  onClick={handleSaveToken}
+                  disabled={!tokenDraft.trim()}
+                  className="px-2.5 py-1.5 rounded-xl text-[11px] font-mono bg-panel border border-line text-fg-2 hover:text-fg hover:border-line-strong cursor-pointer disabled:opacity-50"
+                >
+                  Save Token
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
-      {/* Task Dispatch & Interactive Controls */}
+      {/* Collapsible Run History Panel */}
+      {historyOpen && (
+        <RunHistoryPanel
+          runs={runs}
+          loading={runsLoading}
+          error={runsError}
+          selectedRunId={runId}
+          onRefresh={() => void fetchRuns()}
+          onSelectRun={(id) => void handleSelectRun(id)}
+        />
+      )}
+
+      {/* Interactive Wave / Parallel-Lane DAG Canvas */}
+      <PipelineDagCanvas
+        pipeline={currentPipeline}
+        stepStates={stepStates}
+        isExecuting={isExecuting}
+        runId={runId}
+        onRetryFromStep={handleRetryFromStep}
+      />
+
+      {/* Task Dispatch & Dry-Run Controls */}
       <div className="p-5 rounded-2xl bg-panel border border-line shadow-xs space-y-4">
-        <label htmlFor="pipeline-task-input" className="block text-xs font-mono text-fg-2 font-semibold">
+        <label
+          htmlFor="pipeline-task-input"
+          className="block text-xs font-mono text-fg-2 font-semibold"
+        >
           Execution Task Prompt:
         </label>
         <textarea
@@ -526,16 +845,33 @@ export function TeamPipelineVisualizer() {
           className="w-full px-4 py-3 rounded-xl bg-canvas border border-line text-xs font-mono text-fg placeholder:text-fg-3 focus:outline-hidden focus:border-hue-cyan focus:ring-1 focus:ring-hue-cyan"
         />
 
-        <div className="flex items-center justify-between gap-4">
-          <div className="text-[11px] text-fg-3 font-mono">
-            {isExecuting ? (
-              <span className="flex items-center gap-1.5 text-hue-cyan">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Live streaming SSE pipeline execution...
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="inline-flex items-center gap-2 text-xs font-mono text-fg-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={dryRun}
+                disabled={isExecuting}
+                onChange={(e) => setDryRun(e.target.checked)}
+                className="rounded border-line accent-emerald-400"
+              />
+              <span className={dryRun ? "text-emerald-400 font-semibold" : "text-amber-400 font-semibold"}>
+                Dry-Run ($0.00 Preflight)
               </span>
-            ) : (
-              <span>Ready to stream pipeline through Gateway (:8080)</span>
-            )}
+            </label>
+
+            <div className="text-[11px] text-fg-3 font-mono">
+              {isExecuting ? (
+                <span className="flex items-center gap-1.5 text-hue-cyan">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Streaming SSE DAG execution...
+                </span>
+              ) : dryRun ? (
+                <span>Zero-cost preflight validates DAG waves and prompt variables</span>
+              ) : (
+                <span>Live execution invokes persona models via Gateway or Local CLI</span>
+              )}
+            </div>
           </div>
 
           <div className="flex items-center gap-2">
@@ -546,26 +882,29 @@ export function TeamPipelineVisualizer() {
                 className="px-4 py-2 rounded-xl text-xs font-mono bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30 transition-colors flex items-center gap-1.5 cursor-pointer font-bold"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                Cancel
+                Abort
               </button>
             ) : (
               <button
                 type="button"
-                onClick={handleStartPipeline}
+                onClick={() => void runStream()}
                 disabled={!taskPrompt.trim()}
-                className="px-5 py-2.5 rounded-xl text-xs font-mono bg-hue-cyan-tint/70 text-hue-cyan border border-hue-cyan-line hover:bg-hue-cyan-tint hover:border-hue-cyan transition-all flex items-center gap-2 cursor-pointer font-bold shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
+                className={`px-5 py-2.5 rounded-xl text-xs font-mono border transition-all flex items-center gap-2 cursor-pointer font-bold shadow-xs disabled:opacity-50 disabled:cursor-not-allowed ${
+                  dryRun
+                    ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/40 hover:bg-emerald-500/25"
+                    : "bg-hue-cyan-tint/70 text-hue-cyan border-hue-cyan-line hover:bg-hue-cyan-tint hover:border-hue-cyan"
+                }`}
               >
                 <Play className="h-3.5 w-3.5 fill-current" />
-                Execute Live Pipeline
+                {dryRun ? "Run Dry-Run Preflight" : "Execute Live Pipeline"}
               </button>
             )}
           </div>
         </div>
       </div>
 
-      {/* Terminal Drawer & Real-Time Token Stream */}
+      {/* Terminal Drawer & Final Synthesized Output */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Terminal Logs Box */}
         <div className="p-4 rounded-2xl bg-canvas border border-line font-mono text-xs shadow-inner flex flex-col h-[280px]">
           <div className="flex items-center justify-between pb-2 mb-2 border-b border-line text-fg-3">
             <span className="flex items-center gap-1.5 text-hue-cyan font-bold">
@@ -574,7 +913,10 @@ export function TeamPipelineVisualizer() {
             </span>
             <span className="text-[10px]">{logs.length} events logged</span>
           </div>
-          <div ref={terminalRef} className="flex-1 overflow-y-auto space-y-1 text-fg-2 text-[11px] leading-relaxed">
+          <div
+            ref={terminalRef}
+            className="flex-1 overflow-y-auto space-y-1 text-fg-2 text-[11px] leading-relaxed"
+          >
             {logs.length === 0 ? (
               <div className="text-fg-3/60 italic py-8 text-center">
                 Execution events and streamed stage tokens will appear here...
@@ -589,7 +931,6 @@ export function TeamPipelineVisualizer() {
           </div>
         </div>
 
-        {/* Final Synthesized Output Box */}
         <div className="p-4 rounded-2xl bg-panel border border-line font-mono text-xs shadow-xs flex flex-col h-[280px]">
           <div className="flex items-center justify-between pb-2 mb-2 border-b border-line text-fg-3">
             <span className="flex items-center gap-1.5 text-hue-emerald font-bold">
@@ -602,7 +943,11 @@ export function TeamPipelineVisualizer() {
                 onClick={handleCopyOutput}
                 className="text-[10px] text-fg-2 hover:text-fg flex items-center gap-1 px-2 py-0.5 rounded border border-line hover:border-line-strong cursor-pointer"
               >
-                {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                {copied ? (
+                  <Check className="h-3 w-3 text-emerald-400" />
+                ) : (
+                  <Copy className="h-3 w-3" />
+                )}
                 {copied ? "Copied!" : "Copy"}
               </button>
             )}
@@ -612,12 +957,24 @@ export function TeamPipelineVisualizer() {
               finalOutput
             ) : (
               <div className="text-fg-3/60 italic py-8 text-center">
-                {isExecuting ? "Synthesizing output across pipeline stages..." : "No final output yet. Click 'Execute Live Pipeline' to start."}
+                {isExecuting
+                  ? "Synthesizing output across pipeline stages..."
+                  : "No final output yet. Run a Dry-Run Preflight or Live Pipeline to start."}
               </div>
             )}
           </div>
         </div>
       </div>
+
+      {/* Pipeline Builder Modal */}
+      {builderState.open && (
+        <PipelineBuilderModal
+          initialPipeline={currentPipeline}
+          mode={builderState.mode}
+          onClose={() => setBuilderState((prev) => ({ ...prev, open: false }))}
+          onSave={handleSavePipeline}
+        />
+      )}
     </div>
   );
 }
