@@ -4,7 +4,7 @@
 blank_issues_enabled: true
 contact_links:
   - name: Security vulnerability
-    url: https://github.com/beer-sakthai/Sak-Family-Agent/security/advisories/new
+    url: https://github.com/Siam-Thai/Sak-Family-Agent/security/advisories/new
     about: >-
       Do not open a public issue for a vulnerability. Report it privately here —
       see SECURITY.md at the repository root for the disclosure policy.

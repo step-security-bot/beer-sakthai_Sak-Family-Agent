@@ -39,7 +39,7 @@ jobs:
         uses: lasith-kg/dispatch-workflow@2597e9a3d222d7959052dea1c009560bbeb495e4 # v3.0.0
         with:
           dispatch-method: workflow_dispatch
-          owner: beer-sakthai
+          owner: Siam-Thai
           repo: ${{ inputs.target_repo }}
           token: ${{ github.token }}
           workflow: lint-check.yml

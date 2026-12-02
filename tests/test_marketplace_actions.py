@@ -114,7 +114,6 @@ PINNED_ACTIONS = {
     "reviewdog/action-suggester": "fd22a83b1ebc13fd8aee5d57b06793fce6f20fb9",
     "reviewdog/action-actionlint": "ae857e78c1b42b3d0a49637181b09d3d56d402b4",
     "reviewdog/action-misspell": "c846b6b0996029d2d39540c8ffebebbd957072db",
-    "rossjrw/pr-preview-action": "873417d2df72380da1f3978378fb58560bcde976",
     "anchore/sbom-action": "66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c",
     "devantler-tech/setup-agent-skills-action": "aaf3bf62f137e3157e38fa8c44bb0fe6427a74ff",
     "mvkaran/setup-copilot-cli": "d05a47209e6b3185c9c55702bef49f28e6eebef7",

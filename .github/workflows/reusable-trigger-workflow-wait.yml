@@ -36,7 +36,7 @@ jobs:
       - name: Trigger remote workflow
         uses: convictional/trigger-workflow-and-wait@f69fa9eedd3c62a599220f4d5745230e237904be # v1.6.5
         with:
-          owner: beer-sakthai
+          owner: Siam-Thai
           repo: Sak-Family-Agent
           github_token: ${{ github.token }}
           workflow_file_name: ${{ inputs.workflow_file }}
