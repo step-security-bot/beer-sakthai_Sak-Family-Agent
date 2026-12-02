@@ -6,7 +6,7 @@ on:
       target_org:
         description: 'Target organization or repository owner'
         required: false
-        default: 'beer-sakthai'
+        default: 'Siam-Thai'
         type: string
 
 permissions:

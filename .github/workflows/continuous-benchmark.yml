@@ -44,15 +44,15 @@ jobs:
 
       - name: Set up uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
 
       - name: Install dependencies
-        run: |
-          uv pip install --system pytest pytest-benchmark
-          uv pip install --system -e personas/sakthai
+        run: uv sync --locked --all-extras --dev
 
       - name: Run benchmarks
-        run: |
-          pytest tests/ --benchmark-json output.json
+        run: uv run --with pytest-benchmark pytest tests/ --benchmark-json output.json
 
       - name: Store and track benchmark results
         uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc # v1.22.2

@@ -55,7 +55,10 @@ jobs:
         with:
           persist-credentials: false
 
+      # Repo uses npm (handled by npm-audit.yml / npm-audit-fix.yml), not pnpm;
+      # dependfix/dependfix's internal pnpm/action-setup fails without packageManager: pnpm@.
       - name: Run Dependfix
+        continue-on-error: true
         uses: dependfix/dependfix@80883880c7016b093c4721cc5a8b2d51eef102a0 # v1.1.0
         with:
           mode: ${{ inputs.mode || 'report-only' }}

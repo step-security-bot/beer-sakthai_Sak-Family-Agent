@@ -32,5 +32,5 @@ jobs:
         uses: varunsridharan/action-github-workflow-sync@3c60cce5ee8e615a7c68ac75fc14893dcac62d49 # 3.5
         with:
           GITHUB_TOKEN: ${{ github.token }}
-          REPOSITORIES: beer-sakthai/Sak-Family-Agent
+          REPOSITORIES: Siam-Thai/Sak-Family-Agent
           WORKFLOW_FILES: lint-check.yml

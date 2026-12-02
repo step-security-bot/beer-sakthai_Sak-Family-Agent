@@ -416,6 +416,15 @@ All completed historical tasks (`✅ Done` / `[x]`) have been removed from the a
 - [x] 2026-12-01 **Phase 1: Review Active Backlog & Add Weekly Reporting** — Summarize unchecked PLAN.md tasks and open GitHub milestones in the scheduled maintenance workflow; verify focused tests and workflow syntax.
 - [x] 2026-12-01 **Phase 2: Preserve Milestone Fetch Failures** — Distinguish an unavailable GitHub milestones response from a successful response with no open milestones.
 
+### 34. Post-Cleanup CI & Org Hardening (2026-12-02)
+- [x] 2026-12-02 **Phase 1: Retire `gh-pages` Preview Workflow** `[SakJules]` — Remove `.github/workflows/pr-preview.yml` and reconcile marketplace/workflow tests so `gh-pages` is never recreated.
+- [x] 2026-12-02 **Phase 2: App Token for Auto-Update Workflows** `[SakJules]` — Update `auto-update-branch.yml` and `dependabot-lockfile-fixer.yml` to mint a GitHub App token (`APP_ID`/`PRIVATE_KEY`) with `GITHUB_TOKEN` fallback so automated updates trigger CI checks.
+- [x] 2026-12-02 **Phase 3: Update `beer-sakthai` → `Siam-Thai` Repo References & Verify** `[SakJules]` — Update repo/URL references in `.github/` (keeping `CODEOWNERS` and `sonarcloud.yml`), run `make lint`, `audit_repo_security.py`, and `pytest`.
+
+### 35. Goal: Fix All Failing CI & GitHub Actions Workflows (2026-12-02)
+- [x] 2026-12-02 **Phase 1: Remediate Failing Workflows & Metrics Snapshot** `[SakJules]` — Regenerate `docs/metrics-snapshot.json` (`gen_readme_metrics.py`), fix `continuous-benchmark.yml` editable install (`uv sync --locked --all-extras --dev` / `-e .`), fix `weekly-workflow-sync-validation.yml` bash escaping (`$'\t'`, `\n`, backticks), and fix `dependfix-security-auto-fix.yml` pnpm setup.
+- [x] 2026-12-02 **Phase 2: Full Verification & PR CI Green Check** `[SakJules]` — Run `make lint`, `audit_repo_security.py`, `gen_readme_metrics.py --check`, `pytest`, push to PR #1, and verify CI runs pass cleanly.
+
 ## 📋 Sub-Plans
 
 | Plan | Location | Status |

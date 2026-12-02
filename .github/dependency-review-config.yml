@@ -2,7 +2,7 @@
 # Reference: https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/manage-your-dependency-security/configuring-the-dependency-review-action
 #
 # This file centralizes dependency security policy and open-source license governance
-# for all pull requests targeting main in beer-sakthai/Sak-Family-Agent.
+# for all pull requests targeting main in Siam-Thai/Sak-Family-Agent.
 # It is evaluated by actions/dependency-review-action in .github/workflows/dependency-review.yml.
 
 # Severity threshold to block merge.
