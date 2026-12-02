@@ -1,79 +1,86 @@
+import { spawn } from "node:child_process";
 import { NextRequest } from "next/server";
 
-const DEFAULT_GATEWAY_URL = "http://127.0.0.1:8080";
+import {
+  SAFE_RUN_ID_RE,
+  SAFE_SLUG_RE,
+  SAFE_STEP_RE,
+  buildDemoDryRunStream,
+  findRepoRoot,
+  formatSse,
+  getGatewayConfig,
+  requireOrchestratorAuth,
+  sanitizedSubprocessEnv,
+  sseHeaders,
+} from "@/lib/team-api";
 
-function getGatewayConfig() {
-  const baseUrl = (
-    process.env.SAKTHAI_GATEWAY_URL ||
-    process.env.NEXT_PUBLIC_GATEWAY_URL ||
-    DEFAULT_GATEWAY_URL
-  ).replace(/\/$/, "");
-  const token =
-    process.env.SAKTHAI_GATEWAY_TOKEN ||
-    process.env.SAKTHAI_API_TOKEN ||
-    process.env.SAKTHAI_GATEWAY_BEARER_TOKEN ||
-    "";
-  return { baseUrl, token };
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+interface StreamParams {
+  pipeline: string;
+  task: string;
+  dryRun: boolean;
+  resumeRunId: string | null;
+  fromStep: string | null;
+  demo: boolean;
 }
 
-export async function GET(request: NextRequest) {
-  const { baseUrl, token } = getGatewayConfig();
-  const searchParams = request.nextUrl.searchParams;
-  const pipeline = searchParams.get("pipeline") || "code-review";
-  const task = searchParams.get("task") || "Audit repository";
-
-  const targetUrl = new URL(`${baseUrl}/v1/team/pipelines/stream`);
-  targetUrl.searchParams.set("pipeline", pipeline);
-  targetUrl.searchParams.set("task", task);
-
-  const headers: Record<string, string> = {
-    Accept: "text/event-stream",
-  };
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-
-  try {
-    const upstreamRes = await fetch(targetUrl.toString(), {
-      method: "GET",
-      headers,
-      cache: "no-store",
-    });
-
-    if (!upstreamRes.ok || !upstreamRes.body) {
-      return new Response(
-        `event: pipeline_error\ndata: ${JSON.stringify({ error: `Upstream error: ${upstreamRes.status}` })}\n\n`,
-        {
-          headers: {
-            "Content-Type": "text/event-stream; charset=utf-8",
-            "Cache-Control": "no-cache",
-            Connection: "keep-alive",
-          },
-        }
+function validateStreamParams(params: StreamParams): Response | null {
+  if (params.resumeRunId) {
+    if (!SAFE_RUN_ID_RE.test(params.resumeRunId)) {
+      return Response.json(
+        { ok: false, error: `Invalid resume_run_id '${params.resumeRunId}'.` },
+        { status: 400 },
       );
     }
-
-    return new Response(upstreamRes.body, {
-      headers: {
-        "Content-Type": "text/event-stream; charset=utf-8",
-        "Cache-Control": "no-cache",
-        Connection: "keep-alive",
-      },
-    });
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return new Response(
-      `event: pipeline_error\ndata: ${JSON.stringify({ error: msg })}\n\n`,
-      {
-        headers: {
-          "Content-Type": "text/event-stream; charset=utf-8",
-          "Cache-Control": "no-cache",
-          Connection: "keep-alive",
-        },
-      }
+  } else if (!SAFE_SLUG_RE.test(params.pipeline)) {
+    return Response.json(
+      { ok: false, error: `Invalid pipeline name '${params.pipeline}'.` },
+      { status: 400 },
     );
   }
+
+  if (params.fromStep && !SAFE_STEP_RE.test(params.fromStep)) {
+    return Response.json(
+      { ok: false, error: `Invalid from_step '${params.fromStep}'.` },
+      { status: 400 },
+    );
+  }
+
+  if (!params.resumeRunId && (!params.task || !params.task.trim())) {
+    return Response.json(
+      { ok: false, error: "Field 'task' must be a non-empty string." },
+      { status: 400 },
+    );
+  }
+  return null;
 }
 
-export async function POST(request: NextRequest) {
+async function handleStreamRequest(request: NextRequest, params: StreamParams): Promise<Response> {
+  // Explicit Demo dry-run stays open on Vercel/hosted previews without requiring a secret.
+  if (params.demo) {
+    const validationErr = validateStreamParams(params);
+    if (validationErr) return validationErr;
+    if (!params.dryRun) {
+      return new Response(
+        formatSse("pipeline_error", {
+          ok: false,
+          error:
+            "Live execution is unavailable in Demo mode. Enable Dry-Run ($0.00 preflight) or connect a Runtime Gateway.",
+        }),
+        { headers: sseHeaders() },
+      );
+    }
+    return buildDemoDryRunStream(params.pipeline, params.task, params.fromStep);
+  }
+
+  const authError = requireOrchestratorAuth(request);
+  if (authError) return authError;
+
+  const validationErr = validateStreamParams(params);
+  if (validationErr) return validationErr;
+
   const { baseUrl, token } = getGatewayConfig();
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -81,46 +88,209 @@ export async function POST(request: NextRequest) {
   };
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
+  // Tier 1: Proxy to Runtime Gateway
   try {
-    const body = await request.json();
     const upstreamRes = await fetch(`${baseUrl}/v1/team/pipelines/stream`, {
       method: "POST",
       headers,
-      body: JSON.stringify(body),
+      body: JSON.stringify({
+        pipeline: params.pipeline,
+        task: params.task,
+        dry_run: params.dryRun,
+        resume_run_id: params.resumeRunId,
+        from_step: params.fromStep,
+      }),
       cache: "no-store",
+      signal: AbortSignal.timeout(3000),
     });
 
-    if (!upstreamRes.ok || !upstreamRes.body) {
-      return new Response(
-        `event: pipeline_error\ndata: ${JSON.stringify({ error: `Upstream error: ${upstreamRes.status}` })}\n\n`,
-        {
-          headers: {
-            "Content-Type": "text/event-stream; charset=utf-8",
-            "Cache-Control": "no-cache",
-            Connection: "keep-alive",
-          },
-        }
-      );
+    if (upstreamRes.ok && upstreamRes.body) {
+      return new Response(upstreamRes.body, { headers: sseHeaders() });
+    }
+  } catch {
+    // Gateway offline: cascade to Tier 2 local Python CLI
+  }
+
+  // Tier 2: Local Python CLI subprocess fallback (`uv run sakthai team run/resume --stream-events`)
+  const repoRoot = await findRepoRoot();
+  if (repoRoot) {
+    const cliArgs: string[] = params.resumeRunId
+      ? ["run", "sakthai", "team", "resume", params.resumeRunId, "--stream-events"]
+      : ["run", "sakthai", "team", "run", params.pipeline, params.task, "--stream-events"];
+
+    if (params.resumeRunId && params.fromStep) {
+      cliArgs.push("--from-step", params.fromStep);
+    }
+    if (params.dryRun) {
+      cliArgs.push("--dry-run");
     }
 
-    return new Response(upstreamRes.body, {
-      headers: {
-        "Content-Type": "text/event-stream; charset=utf-8",
-        "Cache-Control": "no-cache",
-        Connection: "keep-alive",
+    const stream = new ReadableStream({
+      start(controller) {
+        const encoder = new TextEncoder();
+        let streamClosed = false;
+
+        const safeClose = () => {
+          if (!streamClosed) {
+            streamClosed = true;
+            try {
+              controller.close();
+            } catch {
+              // already closed
+            }
+          }
+        };
+
+        const enqueueRaw = (chunk: string) => {
+          if (streamClosed) return;
+          try {
+            controller.enqueue(encoder.encode(chunk));
+          } catch {
+            // client disconnected
+          }
+        };
+
+        let child: ReturnType<typeof spawn> | null = null;
+        let lineBuffer = "";
+        let sawTerminalEvent = false;
+
+        try {
+          child = spawn("uv", cliArgs, {
+            cwd: repoRoot,
+            env: { ...sanitizedSubprocessEnv(), PYTHONUNBUFFERED: "1" },
+            shell: false,
+          });
+
+          child.stdout?.on("data", (chunk: Buffer) => {
+            lineBuffer += chunk.toString("utf-8");
+            const lines = lineBuffer.split("\n");
+            lineBuffer = lines.pop() ?? "";
+            for (const rawLine of lines) {
+              const trimmed = rawLine.trim();
+              if (!trimmed) continue;
+              try {
+                const parsed = JSON.parse(trimmed) as { event?: string };
+                const evName = parsed.event || "message";
+                if (evName === "pipeline_complete" || evName === "pipeline_error") {
+                  sawTerminalEvent = true;
+                }
+                enqueueRaw(formatSse(evName, parsed));
+              } catch {
+                // ignore non-JSON diagnostic noise
+              }
+            }
+          });
+
+          let stderrBuf = "";
+          child.stderr?.on("data", (chunk: Buffer) => {
+            stderrBuf += chunk.toString("utf-8");
+          });
+
+          child.on("error", (err: Error) => {
+            if (!sawTerminalEvent) {
+              sawTerminalEvent = true;
+              enqueueRaw(formatSse("pipeline_error", { ok: false, error: err.message }));
+            }
+            safeClose();
+          });
+
+          child.on("close", (code: number | null, signal: string | null) => {
+            if (lineBuffer.trim()) {
+              try {
+                const parsed = JSON.parse(lineBuffer.trim()) as { event?: string };
+                const evName = parsed.event || "message";
+                if (evName === "pipeline_complete" || evName === "pipeline_error") {
+                  sawTerminalEvent = true;
+                }
+                enqueueRaw(formatSse(evName, parsed));
+              } catch {
+                // ignore trailing noise
+              }
+            }
+            if (!sawTerminalEvent && (signal || (code !== null && code !== 0))) {
+              enqueueRaw(
+                formatSse("pipeline_error", {
+                  ok: false,
+                  error:
+                    stderrBuf.trim() ||
+                    (signal
+                      ? `Team runner terminated by ${signal}`
+                      : `Team runner exited with code ${code}`),
+                }),
+              );
+            }
+            enqueueRaw(formatSse("done", "[DONE]"));
+            safeClose();
+          });
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          enqueueRaw(formatSse("pipeline_error", { ok: false, error: message }));
+          safeClose();
+        }
+
+        request.signal.addEventListener("abort", () => {
+          if (child && !child.killed) {
+            try {
+              child.kill("SIGTERM");
+            } catch {
+              // ignore
+            }
+          }
+          safeClose();
+        });
       },
     });
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return new Response(
-      `event: pipeline_error\ndata: ${JSON.stringify({ error: msg })}\n\n`,
-      {
-        headers: {
-          "Content-Type": "text/event-stream; charset=utf-8",
-          "Cache-Control": "no-cache",
-          Connection: "keep-alive",
-        },
-      }
-    );
+
+    return new Response(stream, { headers: sseHeaders() });
   }
+
+  // Tier 3: Hosted/Vercel fallback without local monorepo
+  if (params.dryRun) {
+    return buildDemoDryRunStream(params.pipeline, params.task, params.fromStep);
+  }
+
+  return new Response(
+    formatSse("pipeline_error", {
+      ok: false,
+      error:
+        "Runtime Gateway is offline and no local Python CLI is present. Enable Dry-Run ($0.00 preflight) or configure SAKTHAI_GATEWAY_URL.",
+    }),
+    { headers: sseHeaders() },
+  );
+}
+
+export async function GET(request: NextRequest) {
+  const sp = request.nextUrl.searchParams;
+  const params: StreamParams = {
+    pipeline: (sp.get("pipeline") || "code-review").trim(),
+    task: (sp.get("task") || "Audit repository").trim(),
+    dryRun: sp.get("dry_run") === "true" || sp.get("dry_run") === "1",
+    resumeRunId: sp.get("resume_run_id")?.trim() || null,
+    fromStep: sp.get("from_step")?.trim() || null,
+    demo: sp.get("demo") === "true" || sp.get("demo") === "1",
+  };
+  return handleStreamRequest(request, params);
+}
+
+export async function POST(request: NextRequest) {
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return Response.json({ ok: false, error: "Invalid JSON request body." }, { status: 400 });
+  }
+
+  const params: StreamParams = {
+    pipeline: typeof body.pipeline === "string" ? body.pipeline.trim() : "",
+    task: typeof body.task === "string" ? body.task.trim() : "",
+    dryRun: body.dry_run !== undefined ? Boolean(body.dry_run) : false,
+    resumeRunId:
+      typeof body.resume_run_id === "string" && body.resume_run_id.trim()
+        ? body.resume_run_id.trim()
+        : null,
+    fromStep:
+      typeof body.from_step === "string" && body.from_step.trim() ? body.from_step.trim() : null,
+    demo: Boolean(body.demo),
+  };
+  return handleStreamRequest(request, params);
 }
