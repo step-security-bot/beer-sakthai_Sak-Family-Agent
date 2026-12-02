@@ -13,17 +13,37 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from google.antigravity import (
-    Agent,
-    AgentConfig,
-    CapabilitiesConfig,
-    LiteRTAgentConfig,
-    LocalAgentConfig,
-    LocalOpenAIAgentConfig,
-)
+try:
+    from google.antigravity import (
+        Agent,
+        AgentConfig,
+        CapabilitiesConfig,
+        LiteRTAgentConfig,
+        LocalAgentConfig,
+        LocalOpenAIAgentConfig,
+    )
+
+    _HAS_ANTIGRAVITY = True
+except ImportError:
+    _HAS_ANTIGRAVITY = False
+    Agent = None
+    AgentConfig = Any
+    CapabilitiesConfig = None
+    LiteRTAgentConfig = None
+    LocalAgentConfig = None
+    LocalOpenAIAgentConfig = None
 
 from sakthai.agent_platform.customizations import CustomizationRegistry
 from sakthai.agent_platform.safety import DataLossGuardrail
+
+
+def _require_antigravity() -> None:
+    if not _HAS_ANTIGRAVITY:
+        raise RuntimeError(
+            "google.antigravity is not installed. Install the Antigravity SDK to use "
+            "AntigravityAgentRunner."
+        )
+
 
 AI_STUDIO_KEY_URL = "https://aistudio.google.com/app/api-keys"
 
@@ -106,6 +126,7 @@ class AntigravityAgentRunner:
 
     def build_sdk_config(self) -> AgentConfig:
         """Constructs the appropriate Antigravity AgentConfig."""
+        _require_antigravity()
         tools = self.create_safe_tools()
         caps = CapabilitiesConfig(
             allow_terminal=self.config.allow_terminal,
@@ -153,6 +174,7 @@ class AntigravityAgentRunner:
 
     async def stream_chat(self, prompt: str) -> AsyncIterator[str]:
         """Streams response tokens from the Antigravity agent."""
+        _require_antigravity()
         sdk_config = self.build_sdk_config()
         async with Agent(sdk_config) as agent:
             response = await agent.chat(prompt)
