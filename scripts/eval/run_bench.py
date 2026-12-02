@@ -188,8 +188,17 @@ def run_bench(rows: list[dict], predict: Callable[[list[dict], list[dict]], str]
 class TransformersPredictor:
     """Lazy local model loader; requires `torch` and `transformers` installed."""
 
-    def __init__(self, model_id: str, *, device: str = "auto", max_new_tokens: int = 256, trust_remote_code: bool = False):
+    def __init__(
+        self,
+        model_id: str,
+        *,
+        device: str = "auto",
+        max_new_tokens: int = 256,
+        trust_remote_code: bool = False,
+        revision: str | None = None,
+    ):
         self.model_id = model_id
+        self.revision = revision
         self.device = device
         self.max_new_tokens = max_new_tokens
         self.trust_remote_code = trust_remote_code
@@ -204,11 +213,16 @@ class TransformersPredictor:
             from transformers import AutoModelForCausalLM, AutoTokenizer
         except ImportError as exc:
             raise RuntimeError("Install torch and transformers to run local model inference") from exc
-        self.tokenizer = AutoTokenizer.from_pretrained(self.model_id, trust_remote_code=self.trust_remote_code)
+        revision = self.revision
+        self.tokenizer = AutoTokenizer.from_pretrained(
+            self.model_id, revision=revision, trust_remote_code=self.trust_remote_code
+        )
         kwargs: dict[str, Any] = {"trust_remote_code": self.trust_remote_code}
         if self.device == "auto":
             kwargs["device_map"] = "auto"
-        self.model = AutoModelForCausalLM.from_pretrained(self.model_id, **kwargs)
+        self.model = AutoModelForCausalLM.from_pretrained(
+            self.model_id, revision=revision, **kwargs
+        )
         if self.device != "auto":
             self.model.to(self.device)
         self.model.eval()
@@ -253,6 +267,11 @@ def main() -> None:
     parser.add_argument("--device", default="auto", help="auto, cpu, cuda, or a torch device")
     parser.add_argument("--max-new-tokens", type=int, default=256)
     parser.add_argument("--trust-remote-code", action="store_true")
+    parser.add_argument(
+        "--revision",
+        default=None,
+        help="Hub commit SHA to pin the model to (recommended for reproducible runs)",
+    )
     parser.add_argument("--smoke", type=int, default=0, help="Limit to N rows; 0 runs all rows")
     parser.add_argument("--out", type=Path, default=Path("benchmark-result.yaml"))
     parser.add_argument("--run-id", default=datetime.now(UTC).strftime("%Y%m%d_%H%M%S"))
@@ -264,8 +283,13 @@ def main() -> None:
         rows = rows[:args.smoke]
     if not rows:
         parser.error("benchmark dataset is empty")
-    predictor = TransformersPredictor(args.model, device=args.device,
-        max_new_tokens=args.max_new_tokens, trust_remote_code=args.trust_remote_code)
+    predictor = TransformersPredictor(
+        args.model,
+        device=args.device,
+        max_new_tokens=args.max_new_tokens,
+        trust_remote_code=args.trust_remote_code,
+        revision=args.revision,
+    )
     results = run_bench(rows, predictor)
     scores = aggregate(results)
     text = render_yaml(scores, args.model, args.dataset.stem, args.run_id,
