@@ -40,4 +40,5 @@ jobs:
           locale: "US"
           filter_mode: added
           fail_level: none
+          ignore: "cancelled"
           exclude: "./.git/*,./.venv/*,./uv.lock,./apps/sak_agent_dashboard/package-lock.json"
