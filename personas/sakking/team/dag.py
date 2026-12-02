@@ -209,8 +209,10 @@ def validate_pipeline(definition: PipelineDefinition) -> PipelineValidationResul
                 f"Allowed: {', '.join(sorted(VALID_PERSONAS))}."
             )
 
-        if not isinstance(step.max_iterations, int) or not (
-            MIN_ITERATIONS <= step.max_iterations <= MAX_ITERATIONS
+        if (
+            isinstance(step.max_iterations, bool)
+            or not isinstance(step.max_iterations, int)
+            or not (MIN_ITERATIONS <= step.max_iterations <= MAX_ITERATIONS)
         ):
             errors.append(
                 f"Step '{step.name}': max_iterations must be between "

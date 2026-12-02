@@ -112,6 +112,7 @@ export function TeamPipelineVisualizer() {
   const [pipelines, setPipelines] = useState<PipelineDefinitionMeta[]>(CANONICAL_BUILTIN_PIPELINES);
   const [backendMode, setBackendMode] = useState<"gateway" | "local" | "demo">("demo");
   const [selectedPipelineName, setSelectedPipelineName] = useState<string>("code-review");
+  const [snapshotPipeline, setSnapshotPipeline] = useState<PipelineDefinitionMeta | null>(null);
   const [taskPrompt, setTaskPrompt] = useState<string>(
     "Audit Gateway SSE streaming and implement live team pipeline DAG visualizer",
   );
@@ -147,9 +148,10 @@ export function TeamPipelineVisualizer() {
 
   const currentPipeline = useMemo(
     () =>
+      snapshotPipeline ??
       pipelines.find((p) => p.name === selectedPipelineName) ??
       defaultPipelineFor(pipelines),
-    [pipelines, selectedPipelineName],
+    [pipelines, selectedPipelineName, snapshotPipeline],
   );
 
   const buildAuthHeaders = useCallback(
@@ -252,11 +254,10 @@ export function TeamPipelineVisualizer() {
       }
 
       const detail = data.run;
-      const matchedPipeline =
-        pipelines.find((p) => p.name === detail.pipeline_name) ??
-        detail.pipeline_snapshot ??
-        currentPipeline;
+      const inList = pipelines.find((p) => p.name === detail.pipeline_name);
+      const matchedPipeline = inList ?? detail.pipeline_snapshot ?? currentPipeline;
 
+      setSnapshotPipeline(inList ? null : detail.pipeline_snapshot ?? null);
       setSelectedPipelineName(matchedPipeline.name);
       setTaskPrompt(detail.task || taskPrompt);
       setRunId(detail.run_id);
@@ -301,6 +302,7 @@ export function TeamPipelineVisualizer() {
 
   const handleSelectPipeline = (pipelineName: string) => {
     if (isExecuting) return;
+    setSnapshotPipeline(null);
     setSelectedPipelineName(pipelineName);
     const pipe = pipelines.find((p) => p.name === pipelineName) ?? defaultPipelineFor(pipelines);
     setStepStates(getInitialStepStates(pipe));
@@ -331,7 +333,7 @@ export function TeamPipelineVisualizer() {
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
-    const useDemo = backendMode === "demo" && !sessionToken && dryRun && !options?.resumeRunId;
+    const useDemo = backendMode === "demo" && !sessionToken && dryRun;
 
     try {
       const response = await fetch("/api/gateway/team/stream", {
@@ -436,11 +438,14 @@ export function TeamPipelineVisualizer() {
                     index: 0,
                     name: stepName,
                     persona: String(parsed.persona ?? "sakthai"),
-                    tokens: [],
-                    output: "",
                   }),
                   status: "running",
+                  output: "",
+                  tokens: [],
+                  duration_ms: undefined,
+                  tokenCount: undefined,
                   error: undefined,
+                  skipReason: undefined,
                 },
               }));
               setLogs((prev) => [
@@ -498,23 +503,35 @@ export function TeamPipelineVisualizer() {
               }));
               setLogs((prev) => [...prev, `[Step FAILED] ${stepName}: ${errMsg}`]);
             } else if (eventName === "step_skipped" && stepName) {
-              setStepStates((prev) => ({
-                ...prev,
-                [stepName]: {
-                  ...(prev[stepName] ?? {
-                    index: 0,
-                    name: stepName,
-                    persona: String(parsed.persona ?? "sakthai"),
-                    tokens: [],
-                    output: "",
-                  }),
-                  status: "skipped",
-                  skipReason: typeof parsed.reason === "string" ? parsed.reason : "upstream_failed",
-                },
-              }));
+              const reason =
+                typeof parsed.reason === "string" ? parsed.reason : "upstream_failed";
+              const isCachedSkip = reason === "cached_from_checkpoint";
+              setStepStates((prev) => {
+                const existing = prev[stepName] ?? {
+                  index: 0,
+                  name: stepName,
+                  persona: String(parsed.persona ?? "sakthai"),
+                  tokens: [],
+                  output: "",
+                };
+                return {
+                  ...prev,
+                  [stepName]: {
+                    ...existing,
+                    status: isCachedSkip ? "cached" : "skipped",
+                    output:
+                      isCachedSkip && typeof parsed.output === "string"
+                        ? parsed.output
+                        : existing.output,
+                    skipReason: reason,
+                  },
+                };
+              });
               setLogs((prev) => [
                 ...prev,
-                `[Step Skipped] ${stepName} (${String(parsed.reason ?? "upstream_failed")})`,
+                isCachedSkip
+                  ? `[Step Cached] ${stepName} reused from checkpoint`
+                  : `[Step Skipped] ${stepName} (${reason})`,
               ]);
             } else if (eventName === "pipeline_complete") {
               setFinalOutput(typeof parsed.final_output === "string" ? parsed.final_output : "");

@@ -24,6 +24,8 @@ def list_builtin_pipelines() -> dict[str, PipelineDefinition]:
 
 def load_pipeline_from_dict(data: dict[str, Any]) -> PipelineDefinition:
     """Parse a dictionary into a PipelineDefinition."""
+    if not isinstance(data, dict):
+        raise ValueError("Expected top-level mapping/object for pipeline payload.")
     name = str(data.get("name", "custom-pipeline"))
     description = str(data.get("description", ""))
     version = str(data.get("version", "1.0"))
@@ -44,13 +46,22 @@ def load_pipeline_from_dict(data: dict[str, Any]) -> PipelineDefinition:
             if isinstance(raw_deps, list | tuple)
             else ()
         )
+        step_name = str(step_data.get("name", "step"))
+        raw_max_iter = step_data.get("max_iterations", 8)
+        if isinstance(raw_max_iter, bool) or not isinstance(raw_max_iter, int):
+            if isinstance(raw_max_iter, str) and raw_max_iter.strip().lstrip("-").isdigit():
+                max_iterations = int(raw_max_iter.strip())
+            else:
+                raise ValueError(f"Step '{step_name}': max_iterations must be an integer.")
+        else:
+            max_iterations = raw_max_iter
         step = PipelineStep(
-            name=str(step_data.get("name", "step")),
+            name=step_name,
             persona=str(step_data.get("persona", "sakthai")),
             prompt_template=str(step_data.get("prompt_template", "{task}")),
             with_skills=tuple(step_data.get("with_skills", ())),
             output_key=str(step_data.get("output_key", "")),
-            max_iterations=int(step_data.get("max_iterations", 8)),
+            max_iterations=max_iterations,
             model=step_data.get("model"),
             provider=step_data.get("provider"),
             parallel_group=step_data.get("parallel_group"),
@@ -340,7 +351,7 @@ def run_pipeline(
                 futures = [executor.submit(_execute_parallel_step, s) for s in group]
                 batch_results = [f.result() for f in futures]
 
-            has_batch_error = False
+            has_blocking_error = False
             for idx_offset, (step_item, step_res, out_text) in enumerate(batch_results):
                 step_tokens = step_res.usage.get("total_tokens", 0)
                 total_tokens += step_tokens
@@ -350,11 +361,12 @@ def run_pipeline(
                 if on_step_complete:
                     on_step_complete(step_res, global_step_idx + idx_offset, total_steps)
                 if step_res.is_error:
-                    has_batch_error = True
                     all_success = False
+                    if definition.fail_fast and not step_item.continue_on_error:
+                        has_blocking_error = True
 
             global_step_idx += len(group)
-            if has_batch_error:
+            if has_blocking_error:
                 break
 
     total_duration = time.time() - pipeline_start

@@ -27,7 +27,14 @@ interface StreamParams {
 }
 
 function validateStreamParams(params: StreamParams): Response | null {
-  if (params.resumeRunId) {
+  if (params.demo) {
+    if (!SAFE_SLUG_RE.test(params.pipeline)) {
+      return Response.json(
+        { ok: false, error: `Invalid pipeline name '${params.pipeline}'.` },
+        { status: 400 },
+      );
+    }
+  } else if (params.resumeRunId) {
     if (!SAFE_RUN_ID_RE.test(params.resumeRunId)) {
       return Response.json(
         { ok: false, error: `Invalid resume_run_id '${params.resumeRunId}'.` },
@@ -88,7 +95,16 @@ async function handleStreamRequest(request: NextRequest, params: StreamParams): 
   };
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  // Tier 1: Proxy to Runtime Gateway
+  // Tier 1: Proxy to Runtime Gateway (3s connect timeout cleared once headers arrive; honors client abort)
+  const upstreamController = new AbortController();
+  const onClientAbort = () => upstreamController.abort();
+  if (request.signal.aborted) {
+    upstreamController.abort();
+  } else {
+    request.signal.addEventListener("abort", onClientAbort, { once: true });
+  }
+  const connectTimer = setTimeout(() => upstreamController.abort(), 3000);
+
   try {
     const upstreamRes = await fetch(`${baseUrl}/v1/team/pipelines/stream`, {
       method: "POST",
@@ -101,13 +117,17 @@ async function handleStreamRequest(request: NextRequest, params: StreamParams): 
         from_step: params.fromStep,
       }),
       cache: "no-store",
-      signal: AbortSignal.timeout(3000),
+      signal: upstreamController.signal,
     });
+    clearTimeout(connectTimer);
 
     if (upstreamRes.ok && upstreamRes.body) {
       return new Response(upstreamRes.body, { headers: sseHeaders() });
     }
+    request.signal.removeEventListener("abort", onClientAbort);
   } catch {
+    clearTimeout(connectTimer);
+    request.signal.removeEventListener("abort", onClientAbort);
     // Gateway offline: cascade to Tier 2 local Python CLI
   }
 
@@ -115,15 +135,28 @@ async function handleStreamRequest(request: NextRequest, params: StreamParams): 
   const repoRoot = await findRepoRoot();
   if (repoRoot) {
     const cliArgs: string[] = params.resumeRunId
-      ? ["run", "sakthai", "team", "resume", params.resumeRunId, "--stream-events"]
-      : ["run", "sakthai", "team", "run", params.pipeline, params.task, "--stream-events"];
-
-    if (params.resumeRunId && params.fromStep) {
-      cliArgs.push("--from-step", params.fromStep);
-    }
-    if (params.dryRun) {
-      cliArgs.push("--dry-run");
-    }
+      ? [
+          "run",
+          "sakthai",
+          "team",
+          "resume",
+          "--stream-events",
+          ...(params.fromStep ? ["--from-step", params.fromStep] : []),
+          ...(params.dryRun ? ["--dry-run"] : []),
+          "--",
+          params.resumeRunId,
+        ]
+      : [
+          "run",
+          "sakthai",
+          "team",
+          "run",
+          "--stream-events",
+          ...(params.dryRun ? ["--dry-run"] : []),
+          "--",
+          params.pipeline,
+          params.task,
+        ];
 
     const stream = new ReadableStream({
       start(controller) {

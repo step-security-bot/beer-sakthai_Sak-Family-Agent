@@ -19,8 +19,23 @@ from .models import PipelineDefinition, PipelineStep
 logger = logging.getLogger(__name__)
 
 _EMBEDDED_DESTRUCTIVE_RM_RE = re.compile(
-    r"\brm\s+(?:-[a-zA-Z]*r[a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*r)\b"
+    r"\brm\s+(?:"
+    r"-[a-zA-Z]*r[a-zA-Z]*f|"
+    r"-[a-zA-Z]*f[a-zA-Z]*r|"
+    r"(?:-r|--recursive)\s+(?:-f|--force)|"
+    r"(?:-f|--force)\s+(?:-r|--recursive)"
+    r")\b"
 )
+
+
+def _parse_max_iterations(raw: Any, step_name: str) -> int:
+    if isinstance(raw, bool):
+        raise ValueError(f"Step '{step_name}': max_iterations must be an integer, not boolean.")
+    if isinstance(raw, int):
+        return raw
+    if isinstance(raw, str) and raw.strip().lstrip("-").isdigit():
+        return int(raw.strip())
+    raise ValueError(f"Step '{step_name}': max_iterations must be an integer.")
 
 
 class PipelineBlockedError(ValueError):
@@ -88,6 +103,8 @@ def parse_pipeline_payload(raw_text: str, fmt: str | None = None) -> dict[str, A
 def _build_definition_from_dict(
     data: dict[str, Any], *, default_source: str = "custom"
 ) -> PipelineDefinition:
+    if not isinstance(data, dict):
+        raise ValueError("Expected top-level mapping/object for pipeline payload.")
     name = str(data.get("name", "")).strip()
     description = str(data.get("description", "")).strip()
     version = str(data.get("version", "1.0")).strip() or "1.0"
@@ -120,15 +137,20 @@ def _build_definition_from_dict(
 
         parallel_raw = step_data.get("parallel_group")
         parallel_group = str(parallel_raw).strip() if parallel_raw else None
+        step_name = str(step_data.get("name", "")).strip()
+        max_iter = _parse_max_iterations(
+            step_data.get("max_iterations", 8) if "max_iterations" in step_data else 8,
+            step_name or "step",
+        )
 
         steps.append(
             PipelineStep(
-                name=str(step_data.get("name", "")).strip(),
+                name=step_name,
                 persona=str(step_data.get("persona", "sakthai")).strip().lower(),
                 prompt_template=str(step_data.get("prompt_template", "")),
                 with_skills=skills,
                 output_key=str(step_data.get("output_key", "")).strip(),
-                max_iterations=int(step_data.get("max_iterations", 8)),
+                max_iterations=max_iter,
                 model=str(step_data["model"]).strip() if step_data.get("model") else None,
                 provider=str(step_data["provider"]).strip() if step_data.get("provider") else None,
                 parallel_group=parallel_group,
@@ -193,10 +215,11 @@ def _load_custom_file(path: Path) -> PipelineDefinition | None:
         fmt = "yaml" if path.suffix.lower() in (".yaml", ".yml") else "json"
         data = parse_pipeline_payload(text, fmt=fmt)
         defn = _build_definition_from_dict(data, default_source="custom")
-        if defn.name in BUILTIN_PIPELINES:
+        resolved_name = defn.name or path.stem
+        if resolved_name in BUILTIN_PIPELINES:
             return None
         return PipelineDefinition(
-            name=defn.name,
+            name=resolved_name,
             description=defn.description,
             steps=defn.steps,
             version=defn.version,
@@ -211,18 +234,31 @@ def _load_custom_file(path: Path) -> PipelineDefinition | None:
 def list_all_pipelines(home: Path | str | None = None) -> list[PipelineDefinition]:
     """Return canonical built-in pipelines followed by sorted custom pipelines."""
     result: list[PipelineDefinition] = list(BUILTIN_PIPELINES.values())
-    pipelines_dir = get_pipelines_dir(home)
+    pipelines_dir = get_pipelines_dir(home).resolve()
     if not pipelines_dir.is_dir():
         return result
 
+    suffix_rank = {".json": 0, ".yaml": 1, ".yml": 2}
+    candidates = sorted(
+        pipelines_dir.iterdir(),
+        key=lambda p: (suffix_rank.get(p.suffix.lower(), 99), p.name),
+    )
+
     custom_by_name: dict[str, PipelineDefinition] = {}
-    for file_path in sorted(pipelines_dir.iterdir()):
-        if not file_path.is_file() or file_path.suffix.lower() not in (".json", ".yaml", ".yml"):
+    for file_path in candidates:
+        if not file_path.is_file() or file_path.suffix.lower() not in suffix_rank:
             continue
         if not SAFE_SLUG_RE.match(file_path.stem):
             continue
-        loaded = _load_custom_file(file_path)
-        if loaded is not None and loaded.name not in BUILTIN_PIPELINES:
+        resolved_candidate = file_path.resolve()
+        if not resolved_candidate.is_relative_to(pipelines_dir):
+            continue
+        loaded = _load_custom_file(resolved_candidate)
+        if (
+            loaded is not None
+            and loaded.name not in BUILTIN_PIPELINES
+            and loaded.name not in custom_by_name
+        ):
             custom_by_name[loaded.name] = loaded
 
     for name in sorted(custom_by_name):
@@ -240,6 +276,7 @@ def get_pipeline_by_name(name: str, home: Path | str | None = None) -> PipelineD
     if lowered in BUILTIN_PIPELINES:
         return BUILTIN_PIPELINES[lowered]
 
+    pipelines_dir = get_pipelines_dir(home).resolve()
     target = _safe_pipeline_path(lowered, home=home)
     candidates = [
         target,
@@ -247,8 +284,11 @@ def get_pipeline_by_name(name: str, home: Path | str | None = None) -> PipelineD
         target.with_suffix(".yml"),
     ]
     for candidate in candidates:
-        if candidate.is_file():
-            loaded = _load_custom_file(candidate)
+        resolved_candidate = candidate.resolve()
+        if not resolved_candidate.is_relative_to(pipelines_dir):
+            continue
+        if resolved_candidate.is_file():
+            loaded = _load_custom_file(resolved_candidate)
             if loaded is not None:
                 return loaded
 

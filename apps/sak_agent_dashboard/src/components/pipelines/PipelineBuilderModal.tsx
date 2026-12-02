@@ -484,7 +484,7 @@ export function PipelineBuilderModal({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
                     <div>
                       <label className="block text-[10px] font-mono text-fg-3 mb-1">Step Name</label>
                       <input
@@ -518,6 +518,22 @@ export function PipelineBuilderModal({
                       />
                     </div>
                     <div>
+                      <label className="block text-[10px] font-mono text-fg-3 mb-1">
+                        Parallel Group
+                      </label>
+                      <input
+                        type="text"
+                        value={step.parallel_group ?? ""}
+                        onChange={(e) =>
+                          updateStep(idx, {
+                            parallel_group: e.target.value.trim() || null,
+                          })
+                        }
+                        placeholder="e.g. discovery"
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-panel border border-line text-xs font-mono text-fg placeholder:text-fg-3/60"
+                      />
+                    </div>
+                    <div>
                       <label className="block text-[10px] font-mono text-fg-3 mb-1">Max Iterations</label>
                       <input
                         type="number"
@@ -538,7 +554,7 @@ export function PipelineBuilderModal({
                   {otherSteps.length > 0 && (
                     <div>
                       <span className="block text-[10px] font-mono text-fg-3 mb-1">
-                        Depends On (leave unchecked to run in Wave 1 or parallel)
+                        Depends On (share a Parallel Group on consecutive Wave-1 steps, or share an upstream parent to fan out)
                       </span>
                       <div className="flex flex-wrap gap-2">
                         {otherSteps.map((other) => {

@@ -81,7 +81,7 @@ class GatewayTeamOrchestrator:
 
         try:
             defn = load_pipeline_from_dict(body)
-        except ValueError as exc:
+        except (ValueError, TypeError) as exc:
             return {
                 "ok": False,
                 "valid": False,
@@ -110,7 +110,7 @@ class GatewayTeamOrchestrator:
                 "reason": exc.reason,
                 "impact": exc.impact,
             }
-        except ValueError as exc:
+        except (ValueError, TypeError) as exc:
             msg = str(exc)
             status = "forbidden" if "Cannot modify built-in pipeline" in msg else "error"
             return {"ok": False, "status": status, "error": msg}
@@ -193,7 +193,7 @@ class GatewayTeamOrchestrator:
         result.pop("event", None)
         return result
 
-    def _run_single_step_events(
+    def _iter_single_step_events(
         self,
         *,
         run_id: str,
@@ -206,24 +206,21 @@ class GatewayTeamOrchestrator:
         active_router: GatewayRouter | None,
         dry_run: bool,
         stream_steps: bool,
-        emit: Callable[[dict[str, Any]], None],
-    ) -> tuple[dict[str, Any], bool]:
-        """Execute one step, emitting lifecycle/token events via ``emit``."""
+    ) -> Generator[dict[str, Any], None, tuple[dict[str, Any], bool]]:
+        """Execute one step, yielding lifecycle/token events live as they occur."""
         step_start = time.perf_counter()
-        emit(
-            {
-                "event": "step_start",
-                "run_id": run_id,
-                "step_index": idx,
-                "step_name": step.name,
-                "persona": step.persona,
-                "output_key": step.output_key,
-                "parallel_group": step.parallel_group,
-                "depends_on": list(deps),
-                "wave_index": wave_idx,
-                "input_prompt": formatted_prompt,
-            }
-        )
+        yield {
+            "event": "step_start",
+            "run_id": run_id,
+            "step_index": idx,
+            "step_name": step.name,
+            "persona": step.persona,
+            "output_key": step.output_key,
+            "parallel_group": step.parallel_group,
+            "depends_on": list(deps),
+            "wave_index": wave_idx,
+            "input_prompt": formatted_prompt,
+        }
 
         try:
             if dry_run:
@@ -235,15 +232,13 @@ class GatewayTeamOrchestrator:
                 words = output_text.split(" ")
                 for i, w in enumerate(words):
                     piece = w + (" " if i < len(words) - 1 else "")
-                    emit(
-                        {
-                            "event": "step_token",
-                            "run_id": run_id,
-                            "step_index": idx,
-                            "step_name": step.name,
-                            "token": piece,
-                        }
-                    )
+                    yield {
+                        "event": "step_token",
+                        "run_id": run_id,
+                        "step_index": idx,
+                        "step_name": step.name,
+                        "token": piece,
+                    }
             elif remote_client is not None:
                 resp = remote_client.chat_completions(
                     messages=[{"role": "user", "content": formatted_prompt}],
@@ -254,15 +249,13 @@ class GatewayTeamOrchestrator:
                 words = output_text.split(" ")
                 for i, w in enumerate(words):
                     piece = w + (" " if i < len(words) - 1 else "")
-                    emit(
-                        {
-                            "event": "step_token",
-                            "run_id": run_id,
-                            "step_index": idx,
-                            "step_name": step.name,
-                            "token": piece,
-                        }
-                    )
+                    yield {
+                        "event": "step_token",
+                        "run_id": run_id,
+                        "step_index": idx,
+                        "step_name": step.name,
+                        "token": piece,
+                    }
             else:
                 router = active_router or GatewayRouter()
                 res, is_stream = router.handle_chat_completion(
@@ -285,15 +278,13 @@ class GatewayTeamOrchestrator:
                                     content_tok = delta.get("content", "")
                                     if content_tok:
                                         accumulated.append(content_tok)
-                                        emit(
-                                            {
-                                                "event": "step_token",
-                                                "run_id": run_id,
-                                                "step_index": idx,
-                                                "step_name": step.name,
-                                                "token": content_tok,
-                                            }
-                                        )
+                                        yield {
+                                            "event": "step_token",
+                                            "run_id": run_id,
+                                            "step_index": idx,
+                                            "step_name": step.name,
+                                            "token": content_tok,
+                                        }
                                 except (json.JSONDecodeError, KeyError, IndexError, TypeError):
                                     continue
                     output_text = "".join(accumulated)
@@ -318,21 +309,19 @@ class GatewayTeamOrchestrator:
                 "tokens": tokens_est,
                 "output": output_text,
             }
-            emit(
-                {
-                    "event": "step_complete",
-                    "run_id": run_id,
-                    "step_index": idx,
-                    "step_name": step.name,
-                    "persona": step.persona,
-                    "output_key": step.output_key,
-                    "status": "completed",
-                    "dispatch_mode": dispatch_mode,
-                    "duration_ms": elapsed_ms,
-                    "tokens": tokens_est,
-                    "output": output_text,
-                }
-            )
+            yield {
+                "event": "step_complete",
+                "run_id": run_id,
+                "step_index": idx,
+                "step_name": step.name,
+                "persona": step.persona,
+                "output_key": step.output_key,
+                "status": "completed",
+                "dispatch_mode": dispatch_mode,
+                "duration_ms": elapsed_ms,
+                "tokens": tokens_est,
+                "output": output_text,
+            }
             return step_result, True
         except Exception as exc:  # noqa: BLE001
             elapsed_ms = round((time.perf_counter() - step_start) * 1000.0, 2)
@@ -355,18 +344,16 @@ class GatewayTeamOrchestrator:
                 "output": "",
                 "error": str(exc),
             }
-            emit(
-                {
-                    "event": "step_failed",
-                    "run_id": run_id,
-                    "step_index": idx,
-                    "step_name": step.name,
-                    "persona": step.persona,
-                    "duration_ms": elapsed_ms,
-                    "error": str(exc),
-                    "continue_on_error": step.continue_on_error,
-                }
-            )
+            yield {
+                "event": "step_failed",
+                "run_id": run_id,
+                "step_index": idx,
+                "step_name": step.name,
+                "persona": step.persona,
+                "duration_ms": elapsed_ms,
+                "error": str(exc),
+                "continue_on_error": step.continue_on_error,
+            }
             return step_result, False
 
     def stream_pipeline(
@@ -541,33 +528,38 @@ class GatewayTeamOrchestrator:
 
                 if steps_to_run is not None and step.name not in steps_to_run:
                     cached = cached_step_map.get(step.name, {})
-                    cached_out = str(cached.get("output", ""))
-                    if step.output_key and step.output_key not in context:
-                        context[step.output_key] = cached_out
-                    step_results_by_name[step.name] = {
-                        "index": idx,
-                        "name": step.name,
-                        "step": step.name,
-                        "persona": step.persona,
-                        "output_key": step.output_key,
-                        "parallel_group": step.parallel_group,
-                        "depends_on": list(deps),
-                        "status": "completed",
-                        "dispatch_mode": "cached",
-                        "duration_ms": float(cached.get("duration_ms", 0.0)),
-                        "tokens": int(cached.get("tokens", 0)),
-                        "output": cached_out,
-                    }
-                    yield {
-                        "event": "step_skipped",
-                        "run_id": run_id,
-                        "step_index": idx,
-                        "step_name": step.name,
-                        "persona": step.persona,
-                        "output_key": step.output_key,
-                        "reason": "cached_from_checkpoint",
-                        "output": cached_out,
-                    }
+                    cached_status = str(cached.get("status", "skipped"))
+                    if cached_status == "completed":
+                        cached_out = str(cached.get("output", ""))
+                        if step.output_key and step.output_key not in context:
+                            context[step.output_key] = cached_out
+                        step_results_by_name[step.name] = {
+                            "index": idx,
+                            "name": step.name,
+                            "step": step.name,
+                            "persona": step.persona,
+                            "output_key": step.output_key,
+                            "parallel_group": step.parallel_group,
+                            "depends_on": list(deps),
+                            "status": "completed",
+                            "dispatch_mode": "cached",
+                            "duration_ms": float(cached.get("duration_ms", 0.0)),
+                            "tokens": int(cached.get("tokens", 0)),
+                            "output": cached_out,
+                        }
+                        yield {
+                            "event": "step_skipped",
+                            "run_id": run_id,
+                            "step_index": idx,
+                            "step_name": step.name,
+                            "persona": step.persona,
+                            "output_key": step.output_key,
+                            "reason": "cached_from_checkpoint",
+                            "output": cached_out,
+                        }
+                        continue
+                    # Non-completed parent step should never be fabricated as completed.
+                    runnable.append(step)
                     continue
 
                 if pipeline.fail_fast and any(d in failed_blocking_steps for d in deps):
@@ -607,11 +599,10 @@ class GatewayTeamOrchestrator:
                 deps = resolved_deps.get(step.name, ())
                 try:
                     formatted_prompt = step.prompt_template.format(**context)
-                except KeyError:
+                except (KeyError, ValueError, IndexError):
                     formatted_prompt = f"{step.prompt_template}\n\nTask: {clean_task}"
 
-                emitted: list[dict[str, Any]] = []
-                step_res, ok = self._run_single_step_events(
+                step_res, ok = yield from self._iter_single_step_events(
                     run_id=run_id,
                     idx=idx,
                     wave_idx=wave_idx,
@@ -622,9 +613,7 @@ class GatewayTeamOrchestrator:
                     active_router=active_router,
                     dry_run=dry_run,
                     stream_steps=stream_steps,
-                    emit=emitted.append,
                 )
-                yield from emitted
 
                 step_results_by_name[step.name] = step_res
                 if ok:
@@ -643,28 +632,35 @@ class GatewayTeamOrchestrator:
                             and not any(len(w) > 1 for w in waves)
                         ):
                             _persist_checkpoint("failed")
-                            completed_list = [
+                            ordered_early = [
                                 step_results_by_name[s.name]
                                 for s in pipeline.steps
                                 if s.name in step_results_by_name
-                                and step_results_by_name[s.name]["status"] == "completed"
+                            ]
+                            completed_list = [
+                                r for r in ordered_early if r.get("status") == "completed"
                             ]
                             yield {
                                 "event": "pipeline_complete",
                                 "ok": False,
                                 "run_id": run_id,
                                 "pipeline": clean_name,
+                                "task": clean_task,
                                 "status": "failed",
                                 "dry_run": dry_run,
+                                "resumed_from": resumed_from,
                                 "failed_step": step.name,
                                 "error": first_error_msg,
                                 "steps_completed": len(completed_list),
-                                "steps": list(step_results_by_name.values()),
+                                "steps": ordered_early,
+                                "final_output": completed_list[-1]["output"]
+                                if completed_list
+                                else "",
                                 "total_duration_ms": round(
                                     (time.perf_counter() - start_ts) * 1000.0, 2
                                 ),
                                 "total_tokens": sum(
-                                    int(st.get("tokens", 0)) for st in step_results_by_name.values()
+                                    int(st.get("tokens", 0)) for st in ordered_early
                                 ),
                             }
                             return
@@ -688,9 +684,9 @@ class GatewayTeamOrchestrator:
                     s_deps = resolved_deps.get(step_item.name, ())
                     try:
                         prompt_str = step_item.prompt_template.format(**ctx_snap)
-                    except KeyError:
+                    except (KeyError, ValueError, IndexError):
                         prompt_str = f"{step_item.prompt_template}\n\nTask: {clean_task}"
-                    res_item, step_ok = self._run_single_step_events(
+                    gen = self._iter_single_step_events(
                         run_id=run_id,
                         idx=s_idx,
                         wave_idx=cur_wave,
@@ -701,8 +697,14 @@ class GatewayTeamOrchestrator:
                         active_router=active_router,
                         dry_run=dry_run,
                         stream_steps=stream_steps,
-                        emit=q.put,
                     )
+                    res_item: dict[str, Any]
+                    step_ok: bool
+                    try:
+                        while True:
+                            q.put(next(gen))
+                    except StopIteration as stop:
+                        res_item, step_ok = stop.value
                     with lock:
                         res_map[step_item.name] = (res_item, step_ok)
 
@@ -731,7 +733,23 @@ class GatewayTeamOrchestrator:
                 driver.join()
 
                 for step in runnable:
-                    step_res, ok = wave_results[step.name]
+                    wave_entry = wave_results.get(step.name)
+                    if wave_entry is None:
+                        step_res = {
+                            "index": step_index_by_name[step.name],
+                            "name": step.name,
+                            "step": step.name,
+                            "persona": step.persona,
+                            "output_key": step.output_key,
+                            "status": "failed",
+                            "duration_ms": 0.0,
+                            "tokens": 0,
+                            "output": "",
+                            "error": "Parallel worker exited without a result.",
+                        }
+                        ok = False
+                    else:
+                        step_res, ok = wave_entry
                     step_results_by_name[step.name] = step_res
                     if ok:
                         if step.output_key:

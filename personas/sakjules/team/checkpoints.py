@@ -173,12 +173,16 @@ class CheckpointStore:
         if not root.is_dir():
             return
 
+        candidate_paths = [
+            path
+            for path in root.iterdir()
+            if path.is_file() and path.suffix == ".json" and SAFE_RUN_ID_RE.match(path.stem)
+        ]
+        if len(candidate_paths) <= MAX_RETAINED_RUNS:
+            return
+
         entries: list[tuple[str, str, Path]] = []
-        for path in root.iterdir():
-            if not path.is_file() or path.suffix != ".json":
-                continue
-            if not SAFE_RUN_ID_RE.match(path.stem):
-                continue
+        for path in candidate_paths:
             updated_at = ""
             try:
                 raw = json.loads(path.read_text(encoding="utf-8"))
@@ -187,9 +191,6 @@ class CheckpointStore:
             except Exception:  # noqa: BLE001
                 updated_at = ""
             entries.append((updated_at, path.stem, path))
-
-        if len(entries) <= MAX_RETAINED_RUNS:
-            return
 
         entries.sort(key=lambda item: (item[0], item[1]), reverse=True)
         for _, _, stale_path in entries[MAX_RETAINED_RUNS:]:
@@ -202,6 +203,8 @@ def prepare_resume_context(
     from_step: str | None = None,
 ) -> tuple[PipelineDefinition, dict[str, str], set[str]]:
     """Compute the pipeline definition, cached upstream context, and step set to re-execute."""
+    from .dag import resolve_dependencies
+
     if checkpoint.pipeline_snapshot and checkpoint.pipeline_snapshot.get("steps"):
         definition = load_pipeline_from_dict(checkpoint.pipeline_snapshot)
     else:
@@ -228,7 +231,33 @@ def prepare_resume_context(
                 f"Unknown step '{from_step}' in pipeline '{definition.name}'. "
                 f"Available: {', '.join(step_names)}"
             )
+
+        # Verify every transitive ancestor of clean_target completed in the parent run.
+        resolved = resolve_dependencies(definition.steps)
+        ancestors: set[str] = set()
+        stack = list(resolved.get(clean_target, ()))
+        while stack:
+            anc = stack.pop()
+            if anc in ancestors:
+                continue
+            ancestors.add(anc)
+            stack.extend(resolved.get(anc, ()))
+
+        for anc in step_names:
+            if anc in ancestors:
+                anc_status = step_status.get(anc, "idle")
+                if anc_status != "completed":
+                    raise ValueError(
+                        f"Cannot resume from '{clean_target}': upstream dependency '{anc}' "
+                        f"has status '{anc_status}' (must be 'completed')."
+                    )
+
         steps_to_run = {clean_target} | downstream_step_names(definition.steps, clean_target)
+        # Never fabricate 'completed' for uncompleted sibling/parallel branches: re-run them too.
+        for name in step_names:
+            if name not in steps_to_run and step_status.get(name) != "completed":
+                steps_to_run.add(name)
+                steps_to_run |= downstream_step_names(definition.steps, name)
     else:
         steps_to_run = set()
         for name in step_names:

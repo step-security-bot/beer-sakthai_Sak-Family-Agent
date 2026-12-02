@@ -192,4 +192,70 @@ describe("Fail-Closed Team Orchestrator API Routes", () => {
       "parallel-deep-dive",
     ]);
   });
+
+  it("forwards client abort to upstream Gateway stream and clears connect timeout on headers", async () => {
+    process.env.SAKTHAI_RUNNER_SECRET = "top-secret";
+    let capturedSignal: AbortSignal | undefined;
+
+    const mockStream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("event: pipeline_start\ndata: {}\n\n"));
+        controller.close();
+      },
+    });
+
+    global.fetch = vi.fn().mockImplementation((_url: string, init?: RequestInit) => {
+      capturedSignal = init?.signal ?? undefined;
+      return Promise.resolve({ ok: true, body: mockStream });
+    });
+
+    const clientAbort = new AbortController();
+    const req = new NextRequest("http://localhost:3000/api/gateway/team/stream", {
+      method: "POST",
+      headers: { Authorization: "Bearer top-secret" },
+      body: JSON.stringify({ pipeline: "code-review", task: "Long live run", dry_run: false }),
+      signal: clientAbort.signal,
+    });
+
+    const res = await streamPOST(req);
+    expect(res.status).toBe(200);
+    expect(capturedSignal).toBeDefined();
+    expect(capturedSignal?.aborted).toBe(false);
+
+    clientAbort.abort();
+    expect(capturedSignal?.aborted).toBe(true);
+  });
+
+  it("passes '--' before positional pipeline and leading-dash task prompt in local CLI fallback", async () => {
+    process.env.SAKTHAI_RUNNER_SECRET = "top-secret";
+    global.fetch = vi.fn().mockRejectedValue(new Error("ECONNREFUSED"));
+
+    const child = makeMockChild();
+    spawnMock.mockImplementation(() => {
+      setTimeout(() => {
+        child.emit("close", 0, null);
+      }, 5);
+      return child;
+    });
+
+    const req = new NextRequest("http://localhost:3000/api/gateway/team/stream", {
+      method: "POST",
+      headers: { Authorization: "Bearer top-secret" },
+      body: JSON.stringify({
+        pipeline: "code-review",
+        task: "- Bullet item 1\n- Bullet item 2",
+        dry_run: true,
+      }),
+    });
+
+    const res = await streamPOST(req);
+    expect(res.status).toBe(200);
+    await res.text();
+
+    const spawnArgs = spawnMock.mock.calls[0]?.[1] as string[];
+    const dashDashIdx = spawnArgs.indexOf("--");
+    expect(dashDashIdx).toBeGreaterThan(-1);
+    expect(spawnArgs[dashDashIdx + 1]).toBe("code-review");
+    expect(spawnArgs[dashDashIdx + 2]).toBe("- Bullet item 1\n- Bullet item 2");
+  });
 });

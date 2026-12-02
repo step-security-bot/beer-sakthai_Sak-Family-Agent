@@ -9,7 +9,7 @@ import secrets
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from ..mcp.http import (
     SESSION_HEADER,
@@ -170,12 +170,19 @@ class GatewayRequestHandler(BaseHTTPRequestHandler):
                 limit = 25
             self._send_json(200, self.gateway_router.handle_team_runs(limit=limit))
         elif path.startswith("/v1/team/runs/") or path.startswith("/team/runs/"):
-            run_id = path.rsplit("/", 1)[-1]
-            res = self.gateway_router.handle_team_run_detail(run_id)
-            status_code = (
-                200 if res.get("ok") else (404 if res.get("status") == "not_found" else 400)
-            )
-            self._send_json(status_code, res)
+            prefix = "/v1/team/runs/" if path.startswith("/v1/team/runs/") else "/team/runs/"
+            raw_run_id = unquote(path[len(prefix) :]).strip()
+            if not raw_run_id or "/" in raw_run_id:
+                self._send_json(
+                    400,
+                    {"ok": False, "status": "error", "error": f"Invalid run_id '{raw_run_id}'."},
+                )
+            else:
+                res = self.gateway_router.handle_team_run_detail(raw_run_id)
+                status_code = (
+                    200 if res.get("ok") else (404 if res.get("status") == "not_found" else 400)
+                )
+                self._send_json(status_code, res)
         elif path in ("/v1/team/pipelines/stream", "/team/pipelines/stream"):
             parsed = urlparse(self.path)
             params = {k: v[0] for k, v in parse_qs(parsed.query).items()}
@@ -445,8 +452,23 @@ class GatewayRequestHandler(BaseHTTPRequestHandler):
             return
 
         if path.startswith("/v1/team/pipelines/") or path.startswith("/team/pipelines/"):
-            pipe_name = path.rsplit("/", 1)[-1]
-            res = self.gateway_router.handle_team_delete(pipe_name)
+            prefix = (
+                "/v1/team/pipelines/"
+                if path.startswith("/v1/team/pipelines/")
+                else "/team/pipelines/"
+            )
+            raw_pipe_name = unquote(path[len(prefix) :]).strip()
+            if not raw_pipe_name or "/" in raw_pipe_name:
+                self._send_json(
+                    400,
+                    {
+                        "ok": False,
+                        "status": "error",
+                        "error": f"Invalid pipeline name '{raw_pipe_name}'.",
+                    },
+                )
+                return
+            res = self.gateway_router.handle_team_delete(raw_pipe_name)
             status_val = res.get("status")
             if res.get("ok"):
                 status_code = 200

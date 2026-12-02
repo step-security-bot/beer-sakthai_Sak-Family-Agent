@@ -340,4 +340,66 @@ describe("Visual Multi-Agent Team Orchestrator UI", () => {
       expect(body.from_step).toBe("review");
     });
   });
+
+  it("maps step_skipped(cached_from_checkpoint) to Cached badge, clears stale output on retry, and supports Parallel Group in Builder", async () => {
+    const mockStream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(
+          new TextEncoder().encode(
+            `event: pipeline_start\ndata: ${JSON.stringify({ run_id: "teamrun-demo123456", total_steps: 3 })}\n\n` +
+              `event: step_skipped\ndata: ${JSON.stringify({ step_index: 0, step_name: "scope", persona: "sakthai", reason: "cached_from_checkpoint", output: "cached scope result" })}\n\n` +
+              `event: step_start\ndata: ${JSON.stringify({ step_index: 1, step_name: "review", persona: "saksee" })}\n\n` +
+              `event: step_complete\ndata: ${JSON.stringify({ step_index: 1, step_name: "review", persona: "saksee", output: "fresh review", duration_ms: 12 })}\n\n` +
+              `event: pipeline_complete\ndata: ${JSON.stringify({ ok: true, run_id: "teamrun-demo123456", total_duration_ms: 12, final_output: "fresh review" })}\n\n` +
+              "event: done\ndata: [DONE]\n\n",
+          ),
+        );
+        controller.close();
+      },
+    });
+
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url.includes("/api/gateway/team/stream")) {
+        return Promise.resolve({ ok: true, body: mockStream });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            ok: true,
+            mode: "demo",
+            count: CANONICAL_BUILTIN_PIPELINES.length,
+            pipelines: CANONICAL_BUILTIN_PIPELINES,
+          }),
+      });
+    });
+    global.fetch = fetchMock;
+
+    await act(async () => {
+      render(<TeamPipelineVisualizer />);
+    });
+
+    // Run Demo dry-run preflight -> step_skipped(cached_from_checkpoint) must render "Cached"
+    fireEvent.click(screen.getByRole("button", { name: /Run Dry-Run Preflight/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Cached")).toBeInTheDocument();
+    });
+
+    // Clicking "Retry from here" in Demo mode must keep demo: true
+    const retryButtons = await screen.findAllByRole("button", { name: /Retry from here/i });
+    fireEvent.click(retryButtons[1]);
+    await waitFor(() => {
+      const streamCalls = fetchMock.mock.calls.filter(([u]) =>
+        String(u).includes("/api/gateway/team/stream"),
+      );
+      expect(streamCalls.length).toBeGreaterThanOrEqual(2);
+      const retryBody = JSON.parse(String((streamCalls[1]?.[1] as RequestInit)?.body || "{}"));
+      expect(retryBody.demo).toBe(true);
+      expect(retryBody.from_step).toBe("review");
+    });
+
+    // Builder Modal exposes Parallel Group field for Wave-1 parallel steps
+    fireEvent.click(screen.getByRole("button", { name: /New Pipeline/i }));
+    expect(screen.getByPlaceholderText(/e\.g\. discovery/i)).toBeInTheDocument();
+  });
 });
