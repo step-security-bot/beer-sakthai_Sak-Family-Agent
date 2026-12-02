@@ -27,6 +27,8 @@ def load_pipeline_from_dict(data: dict[str, Any]) -> PipelineDefinition:
     name = str(data.get("name", "custom-pipeline"))
     description = str(data.get("description", ""))
     version = str(data.get("version", "1.0"))
+    source = str(data.get("source", "custom"))
+    fail_fast = bool(data.get("fail_fast", True))
 
     raw_steps = data.get("steps", [])
     if not isinstance(raw_steps, list) or not raw_steps:
@@ -36,6 +38,12 @@ def load_pipeline_from_dict(data: dict[str, Any]) -> PipelineDefinition:
     for step_data in raw_steps:
         if not isinstance(step_data, dict):
             continue
+        raw_deps = step_data.get("depends_on") or ()
+        deps = (
+            tuple(str(d).strip() for d in raw_deps if str(d).strip())
+            if isinstance(raw_deps, list | tuple)
+            else ()
+        )
         step = PipelineStep(
             name=str(step_data.get("name", "step")),
             persona=str(step_data.get("persona", "sakthai")),
@@ -46,11 +54,18 @@ def load_pipeline_from_dict(data: dict[str, Any]) -> PipelineDefinition:
             model=step_data.get("model"),
             provider=step_data.get("provider"),
             parallel_group=step_data.get("parallel_group"),
+            depends_on=deps,
+            continue_on_error=bool(step_data.get("continue_on_error", False)),
         )
         steps.append(step)
 
     return PipelineDefinition(
-        name=name, description=description, steps=tuple(steps), version=version
+        name=name,
+        description=description,
+        steps=tuple(steps),
+        version=version,
+        source=source,
+        fail_fast=fail_fast,
     )
 
 
@@ -74,9 +89,16 @@ def load_pipeline_from_file(path: Path | str) -> PipelineDefinition:
 
 
 def get_pipeline(name_or_path: str) -> PipelineDefinition:
-    """Retrieve a built-in pipeline by name or load from a file path."""
+    """Retrieve a built-in or custom pipeline by name, or load from a file path."""
     if name_or_path in BUILTIN_PIPELINES:
         return BUILTIN_PIPELINES[name_or_path]
+
+    from .registry import get_pipeline_by_name
+
+    try:
+        return get_pipeline_by_name(name_or_path)
+    except ValueError:
+        pass
 
     p = Path(name_or_path)
     if p.is_file():
