@@ -22,7 +22,6 @@ PINNED_ACTIONS = {
     "chrnorm/deployment-action": "55729fcebec3d284f60f5bcabbd8376437d696b1",
     "bakunyo/git-pr-release-action": "035b7151a53745c03b85c6274ab1ae4bc734eccd",
     "hngprojects/pr-deploy": "2f8b3e0dce07f0c6f7e6e80018dc52081a61b63b",
-    "benchmark-action/github-action-benchmark": "4322e5726e6334590d251fc4f92bec0efafc45dc",
     "ghalactic/github-release-from-tag": "30770b91acccc8e1e2f14562d813cb30af08f1c6",
     "renovatebot/github-action": "acdd6bda8b035c99ce59d5675816af2aa65a1774",
     "wearerequired/lint-action": "124229c6e2974984ba137c67a499ba28bfc33e33",
