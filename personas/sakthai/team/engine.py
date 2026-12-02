@@ -160,12 +160,16 @@ def run_pipeline(
     on_step_start: Callable[[PipelineStep, int, int], None] | None = None,
     on_step_complete: Callable[[StepResult, int, int], None] | None = None,
     verbose: bool = False,
+    dry_run: bool = False,
 ) -> PipelineResult:
     """Execute a multi-agent team pipeline.
 
-    Supports both sequential stages and parallel batches (steps sharing `parallel_group`).
+    Supports both sequential stages and parallel DAG waves (``parallel_group`` / ``depends_on``),
+    plus zero-cost ``dry_run`` preflight simulation.
     """
     import concurrent.futures
+
+    from .dag import compute_execution_waves
 
     definition = get_pipeline(pipeline) if isinstance(pipeline, str) else pipeline
 
@@ -179,7 +183,7 @@ def run_pipeline(
     all_success = True
 
     total_steps = len(definition.steps)
-    step_groups = _group_steps(definition.steps)
+    step_groups = compute_execution_waves(definition.steps)
     global_step_idx = 1
 
     for group in step_groups:
@@ -192,32 +196,50 @@ def run_pipeline(
             step_start = time.time()
 
             try:
-                agent_res = run_persona_task(
-                    persona=step.persona,
-                    task=step_prompt,
-                    with_skills=step.with_skills,
-                    max_iterations=step.max_iterations,
-                    store=store,
-                    model=step.model,
-                    provider=step.provider,
-                    client=client,
-                    verbose=verbose,
-                )
-                duration = time.time() - step_start
-                step_tokens = agent_res.usage.get("total_tokens", 0)
-                total_tokens += step_tokens
+                if dry_run:
+                    sim_text = (
+                        f"[DRY-RUN] Simulated {step.persona.upper()} output for step "
+                        f"'{step.name}' (prompt: {len(step_prompt)} chars)."
+                    )
+                    duration = time.time() - step_start
+                    step_res = StepResult(
+                        step_name=step.name,
+                        persona=step.persona,
+                        output=sim_text,
+                        iterations=0,
+                        usage={"total_tokens": 0},
+                        duration_seconds=duration,
+                        is_error=False,
+                    )
+                    if step.output_key:
+                        context[step.output_key] = sim_text
+                else:
+                    agent_res = run_persona_task(
+                        persona=step.persona,
+                        task=step_prompt,
+                        with_skills=step.with_skills,
+                        max_iterations=step.max_iterations,
+                        store=store,
+                        model=step.model,
+                        provider=step.provider,
+                        client=client,
+                        verbose=verbose,
+                    )
+                    duration = time.time() - step_start
+                    step_tokens = agent_res.usage.get("total_tokens", 0)
+                    total_tokens += step_tokens
 
-                step_res = StepResult(
-                    step_name=step.name,
-                    persona=step.persona,
-                    output=agent_res.text,
-                    iterations=agent_res.iterations,
-                    usage=agent_res.usage,
-                    duration_seconds=duration,
-                    is_error=False,
-                )
-                if step.output_key:
-                    context[step.output_key] = agent_res.text
+                    step_res = StepResult(
+                        step_name=step.name,
+                        persona=step.persona,
+                        output=agent_res.text,
+                        iterations=agent_res.iterations,
+                        usage=agent_res.usage,
+                        duration_seconds=duration,
+                        is_error=False,
+                    )
+                    if step.output_key:
+                        context[step.output_key] = agent_res.text
 
             except Exception as exc:  # noqa: BLE001
                 duration = time.time() - step_start
@@ -241,7 +263,7 @@ def run_pipeline(
                 on_step_complete(step_res, global_step_idx, total_steps)
             global_step_idx += 1
 
-            if step_res.is_error:
+            if step_res.is_error and definition.fail_fast and not step.continue_on_error:
                 break
 
         else:
@@ -256,6 +278,22 @@ def run_pipeline(
                 step_prompt = interpolate_prompt(step_item.prompt_template, context)
                 step_start = time.time()
                 try:
+                    if dry_run:
+                        sim_text = (
+                            f"[DRY-RUN] Simulated {step_item.persona.upper()} output for step "
+                            f"'{step_item.name}' (prompt: {len(step_prompt)} chars)."
+                        )
+                        duration = time.time() - step_start
+                        sr = StepResult(
+                            step_name=step_item.name,
+                            persona=step_item.persona,
+                            output=sim_text,
+                            iterations=0,
+                            usage={"total_tokens": 0},
+                            duration_seconds=duration,
+                            is_error=False,
+                        )
+                        return step_item, sr, sim_text
                     agent_res = run_persona_task(
                         persona=step_item.persona,
                         task=step_prompt,

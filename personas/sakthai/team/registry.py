@@ -103,6 +103,7 @@ def _build_definition_from_dict(
         if not isinstance(step_data, dict):
             raise ValueError("Each entry in 'steps' must be an object.")
         raw_deps = step_data.get("depends_on") or ()
+        deps: tuple[str, ...]
         if isinstance(raw_deps, str):
             deps = (raw_deps.strip(),) if raw_deps.strip() else ()
         elif isinstance(raw_deps, list | tuple):

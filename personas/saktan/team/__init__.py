@@ -10,6 +10,17 @@ from .builtin_pipelines import (
     PARALLEL_DEEP_DIVE,
     RESEARCH_BRIEF,
 )
+from .checkpoints import CheckpointStore, prepare_resume_context
+from .dag import (
+    MAX_PIPELINE_STEPS,
+    SAFE_SLUG_RE,
+    SAFE_STEP_RE,
+    VALID_PERSONAS,
+    compute_execution_waves,
+    downstream_step_names,
+    resolve_dependencies,
+    validate_pipeline,
+)
 from .engine import (
     get_pipeline,
     list_builtin_pipelines,
@@ -41,7 +52,14 @@ from .handoff import (
     Recovery,
     TaskSpec,
 )
-from .models import PipelineDefinition, PipelineResult, PipelineStep, StepResult
+from .models import (
+    PipelineDefinition,
+    PipelineResult,
+    PipelineStep,
+    PipelineValidationResult,
+    RunCheckpoint,
+    StepResult,
+)
 from .orchestrator import (
     AGENT_REGISTRY,
     ROUTING_MATRIX,
@@ -51,18 +69,32 @@ from .orchestrator import (
     RoutingRule,
     stable_handoff_fingerprint,
 )
+from .registry import (
+    PipelineBlockedError,
+    delete_custom_pipeline,
+    get_pipeline_by_name,
+    list_all_pipelines,
+    parse_pipeline_payload,
+    save_custom_pipeline,
+    serialize_pipeline,
+)
 
 __all__ = [
     "AGENT_REGISTRY",
     "BUILTIN_PIPELINES",
     "CODE_REVIEW",
+    "CheckpointStore",
     "DAILY_SYNC",
     "FEATURE_DELIVERY",
     "GitHubCLISubagentFramework",
     "GitHubSubagentConfig",
     "GitHubSubagentRole",
+    "MAX_PIPELINE_STEPS",
     "PARALLEL_DEEP_DIVE",
     "ROUTING_MATRIX",
+    "SAFE_SLUG_RE",
+    "SAFE_STEP_RE",
+    "VALID_PERSONAS",
     "WorkflowExecutionReport",
     "AgentName",
     "AgentRecord",
@@ -77,22 +109,36 @@ __all__ = [
     "HandoffStatus",
     "HandoffValidationError",
     "Payload",
+    "PipelineBlockedError",
     "PipelineDefinition",
     "PipelineResult",
     "PipelineStep",
+    "PipelineValidationResult",
     "RESEARCH_BRIEF",
+    "RunCheckpoint",
     "StepResult",
     "TaskSpec",
     "Recovery",
     "RoutingRule",
+    "compute_execution_waves",
+    "delete_custom_pipeline",
+    "downstream_step_names",
     "get_pipeline",
+    "get_pipeline_by_name",
+    "list_all_pipelines",
     "list_builtin_pipelines",
     "load_pipeline_from_dict",
     "load_pipeline_from_file",
+    "parse_pipeline_payload",
+    "prepare_resume_context",
+    "resolve_dependencies",
     "run_pipeline",
     "run_github_audit_pipeline",
     "run_github_maintenance_pipeline",
     "run_github_security_pipeline",
+    "save_custom_pipeline",
+    "serialize_pipeline",
     "stream_pipeline_events",
     "stable_handoff_fingerprint",
+    "validate_pipeline",
 ]

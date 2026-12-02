@@ -161,6 +161,21 @@ class GatewayRequestHandler(BaseHTTPRequestHandler):
             self._send_json(200, self.gateway_router.handle_voice_profiles())
         elif path in ("/v1/team/pipelines", "/team/pipelines"):
             self._send_json(200, self.gateway_router.handle_team_pipelines())
+        elif path in ("/v1/team/runs", "/team/runs"):
+            parsed = urlparse(self.path)
+            qs = parse_qs(parsed.query)
+            try:
+                limit = int(qs.get("limit", ["25"])[0])
+            except (ValueError, TypeError):
+                limit = 25
+            self._send_json(200, self.gateway_router.handle_team_runs(limit=limit))
+        elif path.startswith("/v1/team/runs/") or path.startswith("/team/runs/"):
+            run_id = path.rsplit("/", 1)[-1]
+            res = self.gateway_router.handle_team_run_detail(run_id)
+            status_code = (
+                200 if res.get("ok") else (404 if res.get("status") == "not_found" else 400)
+            )
+            self._send_json(status_code, res)
         elif path in ("/v1/team/pipelines/stream", "/team/pipelines/stream"):
             parsed = urlparse(self.path)
             params = {k: v[0] for k, v in parse_qs(parsed.query).items()}
@@ -350,6 +365,18 @@ class GatewayRequestHandler(BaseHTTPRequestHandler):
                 self.wfile.flush()
             return
 
+        elif path in ("/v1/team/pipelines/save", "/team/pipelines/save"):
+            res = self.gateway_router.handle_team_save(body)
+            status_val = res.get("status")
+            status_code = (
+                200 if res.get("ok") else (403 if status_val in ("blocked", "forbidden") else 400)
+            )
+            self._send_json(status_code, res)
+
+        elif path in ("/v1/team/pipelines/validate", "/team/pipelines/validate"):
+            res = self.gateway_router.handle_team_validate(body)
+            self._send_json(200, res)
+
         elif path in ("/v1/team/pipelines", "/v1/team/run", "/team/run"):
             res = self.gateway_router.handle_team_run(body)
             self._send_json(200 if res.get("ok") else 400, res)
@@ -415,6 +442,21 @@ class GatewayRequestHandler(BaseHTTPRequestHandler):
                     self.headers.get(SESSION_HEADER), sessions=self.gateway.mcp_sessions
                 )
             )
+            return
+
+        if path.startswith("/v1/team/pipelines/") or path.startswith("/team/pipelines/"):
+            pipe_name = path.rsplit("/", 1)[-1]
+            res = self.gateway_router.handle_team_delete(pipe_name)
+            status_val = res.get("status")
+            if res.get("ok"):
+                status_code = 200
+            elif status_val == "forbidden":
+                status_code = 403
+            elif status_val == "not_found":
+                status_code = 404
+            else:
+                status_code = 400
+            self._send_json(status_code, res)
             return
 
         if path.startswith("/v1/memory/facts/") or path.startswith("/memory/facts/"):

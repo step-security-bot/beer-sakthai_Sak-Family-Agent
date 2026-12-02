@@ -220,6 +220,7 @@ def prepare_resume_context(
         if entry.get("output") is not None:
             step_output[name] = str(entry["output"])
 
+    steps_to_run: set[str]
     if from_step is not None:
         clean_target = from_step.strip()
         if clean_target not in step_by_name:
@@ -229,7 +230,7 @@ def prepare_resume_context(
             )
         steps_to_run = {clean_target} | downstream_step_names(definition.steps, clean_target)
     else:
-        steps_to_run: set[str] = set()
+        steps_to_run = set()
         for name in step_names:
             if step_status.get(name) != "completed":
                 steps_to_run.add(name)
