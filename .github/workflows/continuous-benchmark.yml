@@ -54,13 +54,10 @@ jobs:
       - name: Run benchmarks
         run: uv run --with pytest-benchmark pytest tests/ --benchmark-json output.json
 
-      - name: Store and track benchmark results
-        uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc # v1.22.2
+      - name: Upload benchmark results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: SakThai Core Benchmarks
-          tool: 'pytest'
-          output-file-path: output.json
-          github-token: ${{ github.token }}
-          auto-push: false
-          comment-on-alert: true
-          fail-on-alert: true
+          name: sakthai-core-benchmarks
+          path: output.json
+          if-no-files-found: error
+          retention-days: 14
