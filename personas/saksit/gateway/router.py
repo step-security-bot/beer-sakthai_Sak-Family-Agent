@@ -486,10 +486,40 @@ class GatewayRouter:
         return list(handler.handle_duplex_event(body, router=self))
 
     def handle_team_pipelines(self) -> dict[str, Any]:
-        """Return registered multi-agent team pipelines."""
+        """Return registered built-in and custom multi-agent team pipelines."""
         from ..team.gateway import GatewayTeamOrchestrator
 
         return GatewayTeamOrchestrator(router=self).list_pipelines()
+
+    def handle_team_validate(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Validate a pipeline specification without persisting it."""
+        from ..team.gateway import GatewayTeamOrchestrator
+
+        return GatewayTeamOrchestrator(router=self).validate_pipeline_spec(body)
+
+    def handle_team_save(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Validate, guardrail-check, and persist a custom pipeline."""
+        from ..team.gateway import GatewayTeamOrchestrator
+
+        return GatewayTeamOrchestrator(router=self).save_pipeline_spec(body)
+
+    def handle_team_delete(self, name: str) -> dict[str, Any]:
+        """Delete a custom pipeline (built-ins are immutable)."""
+        from ..team.gateway import GatewayTeamOrchestrator
+
+        return GatewayTeamOrchestrator(router=self).delete_pipeline_spec(name)
+
+    def handle_team_runs(self, limit: int = 25) -> dict[str, Any]:
+        """List recent persisted team run checkpoints."""
+        from ..team.gateway import GatewayTeamOrchestrator
+
+        return GatewayTeamOrchestrator(router=self).list_runs(limit=limit)
+
+    def handle_team_run_detail(self, run_id: str) -> dict[str, Any]:
+        """Fetch a single persisted team run checkpoint."""
+        from ..team.gateway import GatewayTeamOrchestrator
+
+        return GatewayTeamOrchestrator(router=self).get_run(run_id)
 
     def handle_team_run(self, body: dict[str, Any]) -> dict[str, Any]:
         """Execute a multi-agent team pipeline."""
@@ -498,10 +528,17 @@ class GatewayRouter:
         pipeline_name = str(body.get("pipeline") or body.get("name") or "")
         task = str(body.get("task") or body.get("prompt") or "")
         gateway_url = body.get("gateway_url")
+        dry_run_raw = body.get("dry_run", False)
+        dry_run = (
+            dry_run_raw
+            if isinstance(dry_run_raw, bool)
+            else str(dry_run_raw).strip().lower() in ("true", "1", "yes")
+        )
         return GatewayTeamOrchestrator(router=self).execute_pipeline(
             pipeline_name=pipeline_name,
             task=task,
             gateway_url=str(gateway_url) if gateway_url else None,
+            dry_run=dry_run,
         )
 
     def handle_team_stream(self, body_or_params: dict[str, Any]) -> Generator[str, None, None]:
@@ -511,12 +548,23 @@ class GatewayRouter:
         pipeline_name = str(body_or_params.get("pipeline") or body_or_params.get("name") or "")
         task = str(body_or_params.get("task") or body_or_params.get("prompt") or "")
         gateway_url = body_or_params.get("gateway_url")
+        dry_run_raw = body_or_params.get("dry_run", False)
+        dry_run = (
+            dry_run_raw
+            if isinstance(dry_run_raw, bool)
+            else str(dry_run_raw).strip().lower() in ("true", "1", "yes")
+        )
+        resume_run_id = body_or_params.get("resume_run_id")
+        from_step = body_or_params.get("from_step")
 
         orchestrator = GatewayTeamOrchestrator(router=self)
         events = orchestrator.stream_pipeline(
             pipeline_name=pipeline_name,
             task=task,
             gateway_url=str(gateway_url) if gateway_url else None,
+            dry_run=dry_run,
+            resume_run_id=str(resume_run_id) if resume_run_id else None,
+            from_step=str(from_step) if from_step else None,
         )
         for evt in events:
             event_name = evt.get("event", "message")

@@ -9,7 +9,7 @@ import secrets
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from ..mcp.http import (
     SESSION_HEADER,
@@ -161,6 +161,28 @@ class GatewayRequestHandler(BaseHTTPRequestHandler):
             self._send_json(200, self.gateway_router.handle_voice_profiles())
         elif path in ("/v1/team/pipelines", "/team/pipelines"):
             self._send_json(200, self.gateway_router.handle_team_pipelines())
+        elif path in ("/v1/team/runs", "/team/runs"):
+            parsed = urlparse(self.path)
+            qs = parse_qs(parsed.query)
+            try:
+                limit = int(qs.get("limit", ["25"])[0])
+            except (ValueError, TypeError):
+                limit = 25
+            self._send_json(200, self.gateway_router.handle_team_runs(limit=limit))
+        elif path.startswith("/v1/team/runs/") or path.startswith("/team/runs/"):
+            prefix = "/v1/team/runs/" if path.startswith("/v1/team/runs/") else "/team/runs/"
+            raw_run_id = unquote(path[len(prefix) :]).strip()
+            if not raw_run_id or "/" in raw_run_id:
+                self._send_json(
+                    400,
+                    {"ok": False, "status": "error", "error": f"Invalid run_id '{raw_run_id}'."},
+                )
+            else:
+                res = self.gateway_router.handle_team_run_detail(raw_run_id)
+                status_code = (
+                    200 if res.get("ok") else (404 if res.get("status") == "not_found" else 400)
+                )
+                self._send_json(status_code, res)
         elif path in ("/v1/team/pipelines/stream", "/team/pipelines/stream"):
             parsed = urlparse(self.path)
             params = {k: v[0] for k, v in parse_qs(parsed.query).items()}
@@ -350,6 +372,18 @@ class GatewayRequestHandler(BaseHTTPRequestHandler):
                 self.wfile.flush()
             return
 
+        elif path in ("/v1/team/pipelines/save", "/team/pipelines/save"):
+            res = self.gateway_router.handle_team_save(body)
+            status_val = res.get("status")
+            status_code = (
+                200 if res.get("ok") else (403 if status_val in ("blocked", "forbidden") else 400)
+            )
+            self._send_json(status_code, res)
+
+        elif path in ("/v1/team/pipelines/validate", "/team/pipelines/validate"):
+            res = self.gateway_router.handle_team_validate(body)
+            self._send_json(200, res)
+
         elif path in ("/v1/team/pipelines", "/v1/team/run", "/team/run"):
             res = self.gateway_router.handle_team_run(body)
             self._send_json(200 if res.get("ok") else 400, res)
@@ -415,6 +449,36 @@ class GatewayRequestHandler(BaseHTTPRequestHandler):
                     self.headers.get(SESSION_HEADER), sessions=self.gateway.mcp_sessions
                 )
             )
+            return
+
+        if path.startswith("/v1/team/pipelines/") or path.startswith("/team/pipelines/"):
+            prefix = (
+                "/v1/team/pipelines/"
+                if path.startswith("/v1/team/pipelines/")
+                else "/team/pipelines/"
+            )
+            raw_pipe_name = unquote(path[len(prefix) :]).strip()
+            if not raw_pipe_name or "/" in raw_pipe_name:
+                self._send_json(
+                    400,
+                    {
+                        "ok": False,
+                        "status": "error",
+                        "error": f"Invalid pipeline name '{raw_pipe_name}'.",
+                    },
+                )
+                return
+            res = self.gateway_router.handle_team_delete(raw_pipe_name)
+            status_val = res.get("status")
+            if res.get("ok"):
+                status_code = 200
+            elif status_val == "forbidden":
+                status_code = 403
+            elif status_val == "not_found":
+                status_code = 404
+            else:
+                status_code = 400
+            self._send_json(status_code, res)
             return
 
         if path.startswith("/v1/memory/facts/") or path.startswith("/memory/facts/"):

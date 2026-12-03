@@ -425,10 +425,20 @@ All completed historical tasks (`✅ Done` / `[x]`) have been removed from the a
 - [x] 2026-12-02 **Phase 1: Remediate Failing Workflows & Metrics Snapshot** `[SakJules]` — Regenerate `docs/metrics-snapshot.json` (`gen_readme_metrics.py`), fix `continuous-benchmark.yml` editable install (`uv sync --locked --all-extras --dev` / `-e .`), fix `weekly-workflow-sync-validation.yml` bash escaping (`$'\t'`, `\n`, backticks), and fix `dependfix-security-auto-fix.yml` pnpm setup.
 - [x] 2026-12-02 **Phase 2: Full Verification & PR CI Green Check** `[SakJules]` — Run `make lint`, `audit_repo_security.py`, `gen_readme_metrics.py --check`, `pytest`, push to PR #1, and verify CI runs pass cleanly.
 
+### 36. Visual Multi-Agent Team & Workflow Orchestrator (2026-12-02)
+- [x] 2026-12-02 **Phase 1: Extended Team Models & DAG Topological Scheduler** `[SakJules]` — Extend `PipelineStep`/`PipelineDefinition` with `depends_on`, `continue_on_error`, `source`, `fail_fast`, add `PipelineValidationResult`/`RunCheckpoint`, and build `personas/sakthai/team/dag.py` with per-step dependency normalization, Kahn's wave sorting, cycle detection, and `{var}` static validation.
+- [x] 2026-12-02 **Phase 2: Custom Pipeline Registry & Guardrail Security** `[SakJules]` — Implement `personas/sakthai/team/registry.py` for `~/.sakthai/pipelines/` CRUD with strict slug/boundary checks, immutable built-ins, `redact_secrets`, and `DataLossGuardrail` hard-blocking.
+- [x] 2026-12-02 **Phase 3: Run Checkpoint Store & Partial Step Resume** `[SakJules]` — Implement `personas/sakthai/team/checkpoints.py` for `~/.sakthai/team_runs/` atomic persistence, redaction/truncation, 100-run retention pruning, and `prepare_resume_context`.
+- [x] 2026-12-02 **Phase 4: Parallel/Dry-Run/Resume Streaming in Engine, Gateway & CLI (+ Fleet Sync)** `[SakJules]` — Upgrade `engine.py`, `GatewayTeamOrchestrator`, `gateway/router.py`, `gateway/server.py`, and `cli/team.py` with backward-compatible parallel SSE streaming, `$0.00` dry-run, CRUD/runs endpoints, CLI parity, and 6-persona `make sync-personas`.
+- [x] 2026-12-02 **Phase 5: Fail-Closed Next.js Team Orchestrator API Routes** `[SakJules]` — Implement `src/lib/team-api.ts` (`requireOrchestratorAuth` 503/401, allow-listed env, async FS) and upgrade `/api/gateway/team`, `/stream`, and `/runs` with 3-tier Gateway → Local CLI → Hosted/Demo dry-run fallback.
+- [x] 2026-12-02 **Phase 6: Interactive DAG Canvas, Builder Modal, Run History & UI Integration** `[SakJules]` — Build modular `components/pipelines/*` (`PipelineDagCanvas`, `PipelineBuilderModal`, `RunHistoryPanel`, `dag-utils.ts`) and upgrade `TeamPipelineVisualizer.tsx` with Dry-Run default ON, `sessionStorage` Bearer token unlock, and step-level retry.
+- [x] 2026-12-02 **Phase 7: Full-Stack Verification, Quality Gates & Pull Request Delivery** `[SakJules]` — Pass `make test` ($\ge 96.0\%$ floor), `make lint`, `mypy`, `bandit`, Vitest, ESLint, Next.js build, `test:workflows`, and open PR (never auto-merge) with all CI/CodeQL checks green.
+
 ## 📋 Sub-Plans
 
 | Plan | Location | Status |
 |---|---|---|
+| Visual Multi-Agent Team & Workflow Orchestrator | [`docs/superpowers/plans/2026-12-02-visual-team-orchestrator.md`](./docs/superpowers/plans/2026-12-02-visual-team-orchestrator.md) | 🟢 Complete (2026-12-02) — All 7 phases verified |
 | CI/CD Analytics & Optimization Deep-Dive | [`docs/superpowers/plans/2026-11-29-github-actions-analytics-and-optimization.md`](./docs/superpowers/plans/2026-11-29-github-actions-analytics-and-optimization.md) | 🟢 Complete (2026-11-29) — All 6 phases verified |
 | Unified Wiki & Knowledge Architecture | [`docs/superpowers/plans/2026-11-28-unified-wiki-and-knowledge-architecture.md`](./docs/superpowers/plans/2026-11-28-unified-wiki-and-knowledge-architecture.md) | 🟢 Complete (2026-11-28) — All 4 phases verified |
 | Dashboard Interactive Runner & Curation | [`docs/plans/2026-11-28-sak-agent-dashboard-interactive-runner.md`](./docs/plans/2026-11-28-sak-agent-dashboard-interactive-runner.md) | 🟢 Complete (2026-11-28) — All 5 phases verified |

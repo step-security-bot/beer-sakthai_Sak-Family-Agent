@@ -14,7 +14,6 @@ from ..team import (
     PipelineStep,
     StepResult,
     get_pipeline,
-    list_builtin_pipelines,
 )
 from ..team import (
     run_pipeline as execute_pipeline,
@@ -31,31 +30,33 @@ def team_cmd() -> None:
 @team_cmd.command(name="list")
 @click.option("--json", "as_json", is_flag=True, help="Output as JSON.")
 def list_cmd(as_json: bool) -> None:
-    """List available multi-agent team pipelines."""
-    pipelines = list_builtin_pipelines()
+    """List available multi-agent team pipelines (built-in and custom)."""
+    from ..team.registry import list_all_pipelines, serialize_pipeline
+
+    pipelines = list_all_pipelines()
 
     if as_json:
         payload = [
             {
-                "name": p.name,
-                "description": p.description,
-                "version": p.version,
+                **serialize_pipeline(p),
                 "step_count": len(p.steps),
                 "personas": [s.persona for s in p.steps],
             }
-            for p in pipelines.values()
+            for p in pipelines
         ]
         click.echo(json.dumps(payload, indent=2))
         return
 
     table = Table(title="Sak Family Team Pipelines", show_header=True, header_style="bold cyan")
     table.add_column("Pipeline", style="bold green")
+    table.add_column("Source", style="magenta")
     table.add_column("Description", style="white")
     table.add_column("Stages / Personas", style="cyan")
 
-    for p in pipelines.values():
+    for p in pipelines:
         flow = " ➔ ".join(f"[{s.persona.upper()}]" for s in p.steps)
-        table.add_row(p.name, p.description, flow)
+        badge = "[custom]" if p.source == "custom" else "builtin"
+        table.add_row(p.name, badge, p.description, flow)
 
     console.print(table)
 
@@ -65,6 +66,8 @@ def list_cmd(as_json: bool) -> None:
 @click.option("--json", "as_json", is_flag=True, help="Output as JSON.")
 def show_cmd(name: str, as_json: bool) -> None:
     """Show details of a team workflow pipeline."""
+    from ..team.registry import serialize_pipeline
+
     try:
         pipeline = get_pipeline(name)
     except Exception as exc:
@@ -72,23 +75,7 @@ def show_cmd(name: str, as_json: bool) -> None:
         sys.exit(1)
 
     if as_json:
-        payload = {
-            "name": pipeline.name,
-            "description": pipeline.description,
-            "version": pipeline.version,
-            "steps": [
-                {
-                    "name": s.name,
-                    "persona": s.persona,
-                    "prompt_template": s.prompt_template,
-                    "output_key": s.output_key,
-                    "max_iterations": s.max_iterations,
-                    "with_skills": list(s.with_skills),
-                }
-                for s in pipeline.steps
-            ],
-        }
-        click.echo(json.dumps(payload, indent=2))
+        click.echo(json.dumps(serialize_pipeline(pipeline), indent=2))
         return
 
     console.print(
@@ -114,13 +101,207 @@ def show_cmd(name: str, as_json: bool) -> None:
     console.print()
 
 
+@team_cmd.command(name="validate")
+@click.argument("name_or_path")
+@click.option("--json", "as_json", is_flag=True, help="Output validation result as JSON.")
+def validate_cmd(name_or_path: str, as_json: bool) -> None:
+    """Validate a pipeline DAG (cycles, personas, and template placeholders)."""
+    from ..team.dag import validate_pipeline
+    from ..team.engine import load_pipeline_from_dict
+    from ..team.registry import parse_pipeline_payload
+
+    try:
+        if name_or_path == "-":
+            raw = sys.stdin.read()
+            pipeline = load_pipeline_from_dict(parse_pipeline_payload(raw))
+        else:
+            pipeline = get_pipeline(name_or_path)
+    except Exception as exc:  # noqa: BLE001
+        if as_json:
+            click.echo(
+                json.dumps({"ok": False, "valid": False, "errors": [str(exc)], "warnings": []})
+            )
+        else:
+            click.echo(f"Error: {exc}", err=True)
+        sys.exit(1)
+
+    result = validate_pipeline(pipeline)
+    if as_json:
+        click.echo(json.dumps({"ok": result.valid, **result.to_dict()}, indent=2))
+    else:
+        if result.valid:
+            console.print(f"[green]✓ Pipeline '{pipeline.name}' is valid.[/green]")
+            console.print(f"Waves: {result.stages}")
+        else:
+            console.print(f"[red]✗ Pipeline '{pipeline.name}' has errors:[/red]")
+            for err in result.errors:
+                console.print(f"  - {err}")
+        for warn in result.warnings:
+            console.print(f"[yellow]! Warning: {warn}[/yellow]")
+
+    if not result.valid:
+        sys.exit(1)
+
+
+@team_cmd.command(name="save")
+@click.argument("source")
+@click.option("--json", "as_json", is_flag=True, help="Output result as JSON.")
+def save_cmd(source: str, as_json: bool) -> None:
+    """Validate and persist a custom pipeline from a JSON/YAML file or '-' (stdin)."""
+    from pathlib import Path
+
+    from ..team.registry import (
+        PipelineBlockedError,
+        parse_pipeline_payload,
+        save_custom_pipeline,
+        serialize_pipeline,
+    )
+
+    try:
+        if source == "-":
+            raw = sys.stdin.read()
+            fmt = None
+        else:
+            p = Path(source).expanduser().resolve()
+            raw = p.read_text(encoding="utf-8")
+            fmt = "yaml" if p.suffix.lower() in (".yaml", ".yml") else "json"
+        data = parse_pipeline_payload(raw, fmt=fmt)
+        saved = save_custom_pipeline(data)
+    except PipelineBlockedError as exc:
+        payload = {"ok": False, "status": "blocked", "error": str(exc), "reason": exc.reason}
+        click.echo(json.dumps(payload) if as_json else f"Blocked: {exc}", err=not as_json)
+        sys.exit(2)
+    except Exception as exc:  # noqa: BLE001
+        msg = str(exc)
+        status = "forbidden" if "Cannot modify built-in pipeline" in msg else "error"
+        payload = {"ok": False, "status": status, "error": msg}
+        click.echo(json.dumps(payload) if as_json else f"Error: {msg}", err=not as_json)
+        sys.exit(1)
+
+    if as_json:
+        click.echo(
+            json.dumps({"ok": True, "status": "saved", "pipeline": serialize_pipeline(saved)})
+        )
+    else:
+        console.print(f"[green]✓ Saved custom pipeline '{saved.name}'.[/green]")
+
+
+@team_cmd.command(name="delete")
+@click.argument("name")
+@click.option("--json", "as_json", is_flag=True, help="Output result as JSON.")
+def delete_cmd(name: str, as_json: bool) -> None:
+    """Delete a custom pipeline (built-in pipelines cannot be deleted)."""
+    from ..team.registry import delete_custom_pipeline
+
+    try:
+        deleted = delete_custom_pipeline(name)
+    except ValueError as exc:
+        msg = str(exc)
+        status = "forbidden" if "Cannot modify built-in pipeline" in msg else "error"
+        payload = {"ok": False, "status": status, "error": msg}
+        click.echo(json.dumps(payload) if as_json else f"Error: {msg}", err=not as_json)
+        sys.exit(1)
+
+    if not deleted:
+        payload = {
+            "ok": False,
+            "status": "not_found",
+            "error": f"Custom pipeline '{name}' not found.",
+        }
+        click.echo(json.dumps(payload) if as_json else payload["error"], err=not as_json)
+        sys.exit(1)
+
+    if as_json:
+        click.echo(json.dumps({"ok": True, "status": "deleted", "name": name}))
+    else:
+        console.print(f"[green]✓ Deleted custom pipeline '{name}'.[/green]")
+
+
+@team_cmd.command(name="runs")
+@click.option("--id", "run_id", default=None, help="Inspect a single run checkpoint by ID.")
+@click.option("--limit", default=25, show_default=True, type=int, help="Maximum runs to return.")
+@click.option("--json", "as_json", is_flag=True, help="Output as JSON.")
+def runs_cmd(run_id: str | None, limit: int, as_json: bool) -> None:
+    """List or inspect persisted team pipeline run checkpoints."""
+    from ..team.checkpoints import CheckpointStore
+
+    store = CheckpointStore()
+    if run_id:
+        try:
+            cp = store.load(run_id)
+        except FileNotFoundError as exc:
+            payload = {"ok": False, "status": "not_found", "error": str(exc)}
+            click.echo(json.dumps(payload) if as_json else str(exc), err=not as_json)
+            sys.exit(1)
+        except ValueError as exc:
+            payload = {"ok": False, "status": "error", "error": str(exc)}
+            click.echo(json.dumps(payload) if as_json else str(exc), err=not as_json)
+            sys.exit(1)
+
+        if as_json:
+            click.echo(json.dumps({"ok": True, "run": cp.to_dict()}, indent=2))
+        else:
+            console.print(f"[bold cyan]{cp.run_id}[/bold cyan] ({cp.pipeline_name}) — {cp.status}")
+        return
+
+    runs = store.list_runs(limit=limit)
+    if as_json:
+        click.echo(json.dumps({"ok": True, "count": len(runs), "runs": runs}, indent=2))
+        return
+
+    table = Table(title=f"Team Run History ({len(runs)})", show_header=True)
+    table.add_column("Run ID", style="cyan")
+    table.add_column("Pipeline", style="green")
+    table.add_column("Status", style="yellow")
+    table.add_column("Dry-Run", style="magenta")
+    table.add_column("Duration (ms)", style="dim")
+    for r in runs:
+        table.add_row(
+            r["run_id"],
+            r["pipeline_name"],
+            r["status"],
+            "yes" if r["dry_run"] else "no",
+            f"{r['total_duration_ms']:.1f}",
+        )
+    console.print(table)
+
+
 @team_cmd.command(name="run")
 @click.argument("pipeline_name")
 @click.argument("task")
 @click.option("-v", "--verbose", is_flag=True, help="Enable verbose log output.")
+@click.option("--dry-run", is_flag=True, help="Simulate DAG execution with $0.00 LLM spend.")
+@click.option(
+    "--stream-events",
+    is_flag=True,
+    help="Emit structured NDJSON lifecycle/token events (for dashboard SSE fallback).",
+)
 @click.option("--json", "as_json", is_flag=True, help="Output consolidated result as JSON.")
-def run_cmd(pipeline_name: str, task: str, verbose: bool, as_json: bool) -> None:
+def run_cmd(
+    pipeline_name: str,
+    task: str,
+    verbose: bool,
+    dry_run: bool,
+    stream_events: bool,
+    as_json: bool,
+) -> None:
     """Execute a team workflow pipeline on a task."""
+    if stream_events:
+        from ..team.gateway import GatewayTeamOrchestrator
+
+        orch = GatewayTeamOrchestrator()
+        had_error = False
+        for evt in orch.stream_pipeline(pipeline_name, task, dry_run=dry_run):
+            click.echo(json.dumps(evt, ensure_ascii=False))
+            sys.stdout.flush()
+            if evt.get("event") == "pipeline_error" or (
+                evt.get("event") == "pipeline_complete" and not evt.get("ok", True)
+            ):
+                had_error = True
+        if had_error:
+            sys.exit(1)
+        return
+
     try:
         pipeline = get_pipeline(pipeline_name)
     except Exception as exc:
@@ -151,12 +332,17 @@ def run_cmd(pipeline_name: str, task: str, verbose: bool, as_json: bool) -> None
                     f"  [green]✓ Done[/green] in {step_res.duration_seconds:.2f}s ({step_res.iterations} iters, {tokens:,} tokens)"
                 )
 
+    exec_kwargs: dict[str, object] = {}
+    if dry_run:
+        exec_kwargs["dry_run"] = True
+
     result = execute_pipeline(
         pipeline,
         task,
         on_step_start=on_step_start,
         on_step_complete=on_step_complete,
         verbose=verbose,
+        **exec_kwargs,  # type: ignore[arg-type]
     )
 
     if as_json:
@@ -188,6 +374,57 @@ def run_cmd(pipeline_name: str, task: str, verbose: bool, as_json: bool) -> None
         console.print("=" * 60 + "\n")
 
     if not result.success:
+        sys.exit(1)
+
+
+@team_cmd.command(name="resume")
+@click.argument("run_id")
+@click.option("--from-step", default=None, help="Explicit step name to re-run from.")
+@click.option("--dry-run", is_flag=True, help="Simulate resumed execution with $0.00 spend.")
+@click.option(
+    "--stream-events",
+    is_flag=True,
+    help="Emit structured NDJSON lifecycle/token events.",
+)
+@click.option("--json", "as_json", is_flag=True, help="Output consolidated final event as JSON.")
+def resume_cmd(
+    run_id: str,
+    from_step: str | None,
+    dry_run: bool,
+    stream_events: bool,
+    as_json: bool,
+) -> None:
+    """Resume a persisted team run checkpoint reusing cached upstream outputs."""
+    from ..team.gateway import GatewayTeamOrchestrator
+
+    orch = GatewayTeamOrchestrator()
+    final_evt: dict[str, object] | None = None
+    had_error = False
+
+    for evt in orch.stream_pipeline(
+        "",
+        "",
+        dry_run=dry_run,
+        resume_run_id=run_id,
+        from_step=from_step,
+    ):
+        if stream_events:
+            click.echo(json.dumps(evt, ensure_ascii=False))
+            sys.stdout.flush()
+        if evt.get("event") in ("pipeline_complete", "pipeline_error"):
+            final_evt = evt
+            if evt.get("event") == "pipeline_error" or not evt.get("ok", True):
+                had_error = True
+
+    if not stream_events:
+        if as_json:
+            click.echo(json.dumps(final_evt or {"ok": False, "error": "No events"}, indent=2))
+        elif final_evt:
+            status = final_evt.get("status", "unknown")
+            console.print(
+                f"[bold]Resume finished ({status})[/bold] — Run ID: {final_evt.get('run_id')}"
+            )
+    if had_error:
         sys.exit(1)
 
 

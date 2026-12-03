@@ -24,9 +24,13 @@ def list_builtin_pipelines() -> dict[str, PipelineDefinition]:
 
 def load_pipeline_from_dict(data: dict[str, Any]) -> PipelineDefinition:
     """Parse a dictionary into a PipelineDefinition."""
+    if not isinstance(data, dict):
+        raise ValueError("Expected top-level mapping/object for pipeline payload.")
     name = str(data.get("name", "custom-pipeline"))
     description = str(data.get("description", ""))
     version = str(data.get("version", "1.0"))
+    source = str(data.get("source", "custom"))
+    fail_fast = bool(data.get("fail_fast", True))
 
     raw_steps = data.get("steps", [])
     if not isinstance(raw_steps, list) or not raw_steps:
@@ -36,21 +40,43 @@ def load_pipeline_from_dict(data: dict[str, Any]) -> PipelineDefinition:
     for step_data in raw_steps:
         if not isinstance(step_data, dict):
             continue
+        raw_deps = step_data.get("depends_on") or ()
+        deps = (
+            tuple(str(d).strip() for d in raw_deps if str(d).strip())
+            if isinstance(raw_deps, list | tuple)
+            else ()
+        )
+        step_name = str(step_data.get("name", "step"))
+        raw_max_iter = step_data.get("max_iterations", 8)
+        if isinstance(raw_max_iter, bool) or not isinstance(raw_max_iter, int):
+            if isinstance(raw_max_iter, str) and raw_max_iter.strip().lstrip("-").isdigit():
+                max_iterations = int(raw_max_iter.strip())
+            else:
+                raise ValueError(f"Step '{step_name}': max_iterations must be an integer.")
+        else:
+            max_iterations = raw_max_iter
         step = PipelineStep(
-            name=str(step_data.get("name", "step")),
+            name=step_name,
             persona=str(step_data.get("persona", "sakthai")),
             prompt_template=str(step_data.get("prompt_template", "{task}")),
             with_skills=tuple(step_data.get("with_skills", ())),
             output_key=str(step_data.get("output_key", "")),
-            max_iterations=int(step_data.get("max_iterations", 8)),
+            max_iterations=max_iterations,
             model=step_data.get("model"),
             provider=step_data.get("provider"),
             parallel_group=step_data.get("parallel_group"),
+            depends_on=deps,
+            continue_on_error=bool(step_data.get("continue_on_error", False)),
         )
         steps.append(step)
 
     return PipelineDefinition(
-        name=name, description=description, steps=tuple(steps), version=version
+        name=name,
+        description=description,
+        steps=tuple(steps),
+        version=version,
+        source=source,
+        fail_fast=fail_fast,
     )
 
 
@@ -74,9 +100,16 @@ def load_pipeline_from_file(path: Path | str) -> PipelineDefinition:
 
 
 def get_pipeline(name_or_path: str) -> PipelineDefinition:
-    """Retrieve a built-in pipeline by name or load from a file path."""
+    """Retrieve a built-in or custom pipeline by name, or load from a file path."""
     if name_or_path in BUILTIN_PIPELINES:
         return BUILTIN_PIPELINES[name_or_path]
+
+    from .registry import get_pipeline_by_name
+
+    try:
+        return get_pipeline_by_name(name_or_path)
+    except ValueError:
+        pass
 
     p = Path(name_or_path)
     if p.is_file():
@@ -138,12 +171,16 @@ def run_pipeline(
     on_step_start: Callable[[PipelineStep, int, int], None] | None = None,
     on_step_complete: Callable[[StepResult, int, int], None] | None = None,
     verbose: bool = False,
+    dry_run: bool = False,
 ) -> PipelineResult:
     """Execute a multi-agent team pipeline.
 
-    Supports both sequential stages and parallel batches (steps sharing `parallel_group`).
+    Supports both sequential stages and parallel DAG waves (``parallel_group`` / ``depends_on``),
+    plus zero-cost ``dry_run`` preflight simulation.
     """
     import concurrent.futures
+
+    from .dag import compute_execution_waves
 
     definition = get_pipeline(pipeline) if isinstance(pipeline, str) else pipeline
 
@@ -157,7 +194,7 @@ def run_pipeline(
     all_success = True
 
     total_steps = len(definition.steps)
-    step_groups = _group_steps(definition.steps)
+    step_groups = compute_execution_waves(definition.steps)
     global_step_idx = 1
 
     for group in step_groups:
@@ -170,32 +207,50 @@ def run_pipeline(
             step_start = time.time()
 
             try:
-                agent_res = run_persona_task(
-                    persona=step.persona,
-                    task=step_prompt,
-                    with_skills=step.with_skills,
-                    max_iterations=step.max_iterations,
-                    store=store,
-                    model=step.model,
-                    provider=step.provider,
-                    client=client,
-                    verbose=verbose,
-                )
-                duration = time.time() - step_start
-                step_tokens = agent_res.usage.get("total_tokens", 0)
-                total_tokens += step_tokens
+                if dry_run:
+                    sim_text = (
+                        f"[DRY-RUN] Simulated {step.persona.upper()} output for step "
+                        f"'{step.name}' (prompt: {len(step_prompt)} chars)."
+                    )
+                    duration = time.time() - step_start
+                    step_res = StepResult(
+                        step_name=step.name,
+                        persona=step.persona,
+                        output=sim_text,
+                        iterations=0,
+                        usage={"total_tokens": 0},
+                        duration_seconds=duration,
+                        is_error=False,
+                    )
+                    if step.output_key:
+                        context[step.output_key] = sim_text
+                else:
+                    agent_res = run_persona_task(
+                        persona=step.persona,
+                        task=step_prompt,
+                        with_skills=step.with_skills,
+                        max_iterations=step.max_iterations,
+                        store=store,
+                        model=step.model,
+                        provider=step.provider,
+                        client=client,
+                        verbose=verbose,
+                    )
+                    duration = time.time() - step_start
+                    step_tokens = agent_res.usage.get("total_tokens", 0)
+                    total_tokens += step_tokens
 
-                step_res = StepResult(
-                    step_name=step.name,
-                    persona=step.persona,
-                    output=agent_res.text,
-                    iterations=agent_res.iterations,
-                    usage=agent_res.usage,
-                    duration_seconds=duration,
-                    is_error=False,
-                )
-                if step.output_key:
-                    context[step.output_key] = agent_res.text
+                    step_res = StepResult(
+                        step_name=step.name,
+                        persona=step.persona,
+                        output=agent_res.text,
+                        iterations=agent_res.iterations,
+                        usage=agent_res.usage,
+                        duration_seconds=duration,
+                        is_error=False,
+                    )
+                    if step.output_key:
+                        context[step.output_key] = agent_res.text
 
             except Exception as exc:  # noqa: BLE001
                 duration = time.time() - step_start
@@ -219,7 +274,7 @@ def run_pipeline(
                 on_step_complete(step_res, global_step_idx, total_steps)
             global_step_idx += 1
 
-            if step_res.is_error:
+            if step_res.is_error and definition.fail_fast and not step.continue_on_error:
                 break
 
         else:
@@ -234,6 +289,22 @@ def run_pipeline(
                 step_prompt = interpolate_prompt(step_item.prompt_template, context)
                 step_start = time.time()
                 try:
+                    if dry_run:
+                        sim_text = (
+                            f"[DRY-RUN] Simulated {step_item.persona.upper()} output for step "
+                            f"'{step_item.name}' (prompt: {len(step_prompt)} chars)."
+                        )
+                        duration = time.time() - step_start
+                        sr = StepResult(
+                            step_name=step_item.name,
+                            persona=step_item.persona,
+                            output=sim_text,
+                            iterations=0,
+                            usage={"total_tokens": 0},
+                            duration_seconds=duration,
+                            is_error=False,
+                        )
+                        return step_item, sr, sim_text
                     agent_res = run_persona_task(
                         persona=step_item.persona,
                         task=step_prompt,
@@ -280,7 +351,7 @@ def run_pipeline(
                 futures = [executor.submit(_execute_parallel_step, s) for s in group]
                 batch_results = [f.result() for f in futures]
 
-            has_batch_error = False
+            has_blocking_error = False
             for idx_offset, (step_item, step_res, out_text) in enumerate(batch_results):
                 step_tokens = step_res.usage.get("total_tokens", 0)
                 total_tokens += step_tokens
@@ -290,11 +361,12 @@ def run_pipeline(
                 if on_step_complete:
                     on_step_complete(step_res, global_step_idx + idx_offset, total_steps)
                 if step_res.is_error:
-                    has_batch_error = True
                     all_success = False
+                    if definition.fail_fast and not step_item.continue_on_error:
+                        has_blocking_error = True
 
             global_step_idx += len(group)
-            if has_batch_error:
+            if has_blocking_error:
                 break
 
     total_duration = time.time() - pipeline_start
