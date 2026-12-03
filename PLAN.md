@@ -32,6 +32,8 @@ never duplicate content across files.
 
 All completed historical tasks (`✅ Done` / `[x]`) have been removed from the active plan files and consolidated here so only uncompleted work remains in one place.
 
+- [x] 2026-12-03 **README metrics refresh** — Refreshed generated repository metrics in README.md from the current on-disk pytest file, dashboard suite, and workflow counts.
+
 ### 1. Security & Repository Settings (Needs Beer / Maintainer Action)
 - [x] 2026-11-27 **Code scanning #21819 — OpenTelemetry API DoS** — Removed the unused LaunchDarkly observability package that pinned vulnerable OpenTelemetry 1.34.1, resolved the supported dependencies to patched versions, and updated the focused dependency test.
 - [x] 2026-11-16 **Repository quality review** — corrected the README's canonical package path and added a regression test for the documented validation commands.
