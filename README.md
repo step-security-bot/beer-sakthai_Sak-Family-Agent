@@ -33,7 +33,7 @@
   <img alt="Python 3.11 | 3.12" src="https://img.shields.io/badge/python-3.11%20%7C%203.12-3776AB?logo=python&amp;logoColor=white">
   <a href="#the-six-personas"><img alt="6 personas" src="https://img.shields.io/badge/personas-6%20online-7C3AED"></a>
   <a href="#the-six-personas"><img alt="463 skills" src="https://img.shields.io/badge/skills-463%20standardized-10B981"></a>
-  <a href="#development--verification"><img alt="240 pytest test files + 24 dashboard suites" src="https://img.shields.io/badge/tests-240%20pytest%20files%20%284%2C558%20tests%29%20%2B%2024%20dashboard%20suites-brightgreen"></a>
+  <a href="#development--verification"><img alt="269 pytest files + 29 dashboard suites" src="https://img.shields.io/badge/tests-269%20pytest%20files%20%2B%2029%20dashboard%20suites-brightgreen"></a>
   <a href="LICENSE"><img alt="License: custom IP license" src="https://img.shields.io/badge/license-custom%20IP%20license-4B5563"></a>
 </p>
 
@@ -51,7 +51,7 @@
 | **Interactive TUI** | Live Textual terminal (`sak chat --tui`) | `🟢 LIVE TUI` | Two-phase tool timers & `ConfirmModalScreen` risk gate |
 | **Quota Sentinel** | Free-tier rate limiter (`sakthai.agent.quota`) | `🟢 QUOTA SENTINEL` | Sliding window + SQLite PT reset & 3-tier cascade |
 | **CLI Output Contract** | Standard envelope, JSON schema & Rainbow UI | `🟢 CONTRACT ENFORCED` | `sak.cli/v1` envelope, exit codes (0/1/2/3/130), `--json`, `-q`, `--no-color` |
-| **Test Quality** | 240 pytest files (`tests/`, 4,558 tests) + 24 dashboard suites | `🟢 PASS (≥96%)` | Enforced strict coverage floor (`--cov-fail-under=96`) |
+| **Test Quality** | 269 pytest files (`tests/`) + 29 dashboard suites | `🟢 PASS (≥96%)` | Enforced strict coverage floor (`--cov-fail-under=96`) |
 | **Security Gates** | Concentric Guardrails, DLP, Secret Scan, CodeQL & Bandit | `🛡️ ENFORCED` | Safe execution, credential isolation & automated scanning |
 | **Model Training & Serving** | LoRA SFT recipes, OpenEnv GRPO RL & Ollama export (`training/`, `sakthai train`) | `🟢 OPERATIONAL` | Offline-first fine-tuning, OpenEnv RL & Ollama local deployment |
 | **OpenEnv RL Ecosystem** | 5-Workspace GRPO RL, 8 Catalog Envs, A2A Server & 149 Contract Tests (`sakthai train openenv`) | `🟢 RL INTEGRATED` | Process-isolated `uv run` bridge to `beer-sakthai/openenv-rl-training` |
@@ -110,7 +110,7 @@ The loop below is planned work, not implemented behaviour.
 - **5-Pillar Persona Evaluation Framework (`sakthai eval`)** — comprehensive evaluation across Soul Alignment, Skill Ecosystem Health, Memory Store Integrity, Concentric Safety Compliance, and Composite Fleet Audit (`audit`, `soul`, `skills`, `safety`, `tasks`, `bench`) enforcing parity across all six personas.
 - **Repository Task Registry (`sakthai repo`)** — unified declarative task map (`sakthai repo map`) and CLI execution runner (`sakthai repo run <task>`) indexing **10 repository areas** — `scripts`, `eval`, `training`, `dashboard`, `telegram`, `hf`, `infra`, `evolution`, `ci`, and `gateway` — across **52 registered tasks** (registry: `personas/sakthai/cli/repo_registry.py`).
 - **Dashboard** — Next.js 16 frontend backed by the SakThai HTTP and Gateway APIs featuring live KPI telemetry, Pipelines tab (SVG DAG visualizer with SSE token terminal), Memory Shard Studio (6-persona SQLite inspector and injection simulator), and Gateway chat playground.
-- **Security and quality gates** — concentric guardrails for tools and file access, strict typing, linting, secret scanning, CodeQL, Bandit, Zizmor, and automated tests (240 pytest files, 4,558 tests + 24 dashboard suites, coverage floor ≥ 96%).
+- **Security and quality gates** — concentric guardrails for tools and file access, strict typing, linting, secret scanning, CodeQL, Bandit, Zizmor, and automated tests (269 pytest files + 29 dashboard suites, coverage floor ≥ 96%).
 
 ---
 
@@ -525,9 +525,9 @@ security/                      Security hardening implementation plans
 assets/                        Dataset templates
 bin/                           Small operator binaries
 .specify/                      Spec-Kit constitution, architectural memory, and multi-agent presets
-tests/                         Pytest suite (240 files, 4,558 tests; coverage floor ≥ 96% across Python 3.11 & 3.12)
+tests/                         Pytest suite (269 files; coverage floor ≥ 96% across Python 3.11 & 3.12)
 docs/                          Architecture, capabilities, operations, marketplace catalog, wiki, ADR, plans, and guides
-.github/workflows/             188 GitHub Actions workflow definitions (8 are compiled gh-aw agentic workflows)
+.github/workflows/             190 GitHub Actions workflow definitions (8 are compiled gh-aw agentic workflows)
 ```
 
 > **The `library/` directory no longer exists.** It was superseded by `personas/shared/skills/` (the universal shared skill set).
@@ -541,7 +541,7 @@ Install dependencies and run validation checks:
 ```bash
 uv sync --all-extras --dev
 make test                                      # run full pytest suite (enforces >=96% coverage)
-cd apps/sak_agent_dashboard && npm test        # run dashboard Vitest suite (24 suites, Vitest 5)
+cd apps/sak_agent_dashboard && npm test        # run dashboard Vitest suite (29 suites, Vitest 5)
 make lint                                      # run Ruff linter & formatter checks
 uv run mypy personas/sakthai                   # run strict type checker
 uv run bandit -c pyproject.toml -r personas/sakthai  # run security vulnerability scanner
